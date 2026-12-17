@@ -311,7 +311,8 @@ $('#redevelop').addEventListener('click', develop);
 const toBlob = () => { clearTimeout(fullT); draft = false; render(); return new Promise((r) => card.toBlob(r, 'image/png')); };   // exports are always full quality
 $('#save').addEventListener('click', async () => {
   const b = await toBlob(), a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = fileName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  a.href = URL.createObjectURL(b); const n = a.download = fileName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  msg('Photo saved to your Downloads folder as ' + n, 'info');   // direct save, no dialogs
 });
 if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })) {
   const doShare = async () => {
@@ -319,11 +320,6 @@ if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', {
     try { await navigator.share({ files: [f] }); } catch (e) { if (e && e.name !== 'AbortError') $('#save').click(); }
   };
   $('#share').hidden = false; $('#share').addEventListener('click', doShare);                // Share: always kept
-  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-    // phones also get a dedicated "Save to Photos" (opens the share sheet, pick Save Image / Gallery) as the main action
-    const sp = $('#savephotos'); sp.hidden = false; sp.addEventListener('click', () => { track('save'); doShare(); });
-    $('#save').classList.remove('primary'); $('#save').textContent = 'Download PNG';
-  }
 }
 
 // ---------- PWA ----------
