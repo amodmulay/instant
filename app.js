@@ -431,7 +431,7 @@ $('#save').addEventListener('click', () => track('save')); $('#share').addEventL
 $('#sample').addEventListener('click', () => track('sample')); window.addEventListener('appinstalled', () => track('install'));
 
 // ---------- sponsors: shared grid, persistent band, anonymous reach counters ----------
-let picked;
+var picked;
 function pickSponsors() {
   if (picked) return picked;
   const all = ((window.SPLASH || {}).sponsors || []).slice();
