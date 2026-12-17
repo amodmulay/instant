@@ -19,6 +19,7 @@ const PARAMS = [
   ['glow', 'Glow', 0, 1, 0.01],
   ['grain', 'Grain', 0, 1, 0.01],
   ['vignette', 'Vignette', 0, 1, 0.01],
+  ['cross', 'Cross-process', 0, 1, 0.01],
 ];
 const PRESETS = {
   Classic:  { exposure: .08, contrast: .18, saturation: .10, warmth: .25, fade: .35, glow: .35, grain: .35, vignette: .40 },
@@ -29,6 +30,8 @@ const PRESETS = {
   'B&W':    { exposure: .05, contrast: .30, saturation: -1, warmth: .10, fade: .30, glow: .30, grain: .55, vignette: .45 },
 };
 
+PRESETS.Lomo = { exposure: .05, contrast: .45, saturation: .45, warmth: .15, fade: .12, glow: .2, grain: .5, vignette: .95, cross: .7 };   // saturated, hard contrast, dark corners, colour-shifted
+Object.values(PRESETS).forEach((p) => { p.cross = p.cross || 0; });
 const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, gpu: (() => { try { return localStorage.getItem('instant.gpu') !== '0'; } catch { return true; } })(), caption: '', date: false, dateVal: '' };
 const card = $('#card'), cctx = card.getContext('2d');
 const photo = document.createElement('canvas'), pctx = photo.getContext('2d', { willReadFrequently: true });
@@ -194,7 +197,7 @@ function renderPhoto() {
 
   // 1) tone & colour grade
   const d = pctx.getImageData(0, 0, pw, ph), a = d.data;
-  const ex = Math.pow(2, P.exposure * 1.2), ct = 1 + P.contrast, fade = P.fade * .11;
+  const ex = Math.pow(2, P.exposure * 1.2), ct = 1 + P.contrast, fade = P.fade * .11, crs = P.cross || 0, ssf = (v) => { v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
   const w = P.warmth, sat = 1 + P.saturation;
   for (let i = 0; i < a.length; i += 4) {
     let r = a[i] / 255 * ex, g = a[i + 1] / 255 * ex, b = a[i + 2] / 255 * ex;
@@ -211,6 +214,10 @@ function renderPhoto() {
     // saturation
     const L2 = .299 * r + .587 * g + .114 * b;
     r = L2 + (r - L2) * sat; g = L2 + (g - L2) * sat; b = L2 + (b - L2) * sat;
+    if (crs) {                                            // cross-process: steeper red, teal/blue shadows, warm highlights
+      const x = L2 < 0 ? 0 : L2 > 1 ? 1 : L2, sh2 = (1 - x) * (1 - x);
+      r += crs * (.35 * (ssf(r) - r) + .06 * x * x - .05 * sh2); g += crs * (.15 * (ssf(g) - g) + .03 * x * x + .02 * sh2); b += crs * (.08 * sh2 - .07 * x * x);
+    }
     // faded/lifted blacks, slightly milky
     r = fade * 1.0 + r * (1 - fade); g = fade * 1.02 + g * (1 - fade); b = fade * 1.08 + b * (1 - fade * .9);
     a[i] = clamp(r * 255); a[i + 1] = clamp(g * 255); a[i + 2] = clamp(b * 255);
@@ -302,15 +309,16 @@ $('#save').addEventListener('click', async () => {
   a.href = URL.createObjectURL(b); a.download = fileName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })) {
-  $('#share').hidden = false;
-  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {   // phones: saving to the gallery is the main action
-    $('#share').textContent = 'Save to Photos'; $('#share').classList.add('primary'); $('#save').classList.remove('primary'); $('#save').textContent = 'Download PNG';
-    $('#share').parentNode.insertBefore($('#share'), $('#save'));
-  }
-  $('#share').addEventListener('click', async () => {
+  const doShare = async () => {
     const f = new File([await toBlob()], fileName(), { type: 'image/png' });
     try { await navigator.share({ files: [f] }); } catch (e) { if (e && e.name !== 'AbortError') $('#save').click(); }
-  });
+  };
+  $('#share').hidden = false; $('#share').addEventListener('click', doShare);                // Share: always kept
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    // phones also get a dedicated "Save to Photos" (opens the share sheet, pick Save Image / Gallery) as the main action
+    const sp = $('#savephotos'); sp.hidden = false; sp.addEventListener('click', () => { track('save'); doShare(); });
+    $('#save').classList.remove('primary'); $('#save').textContent = 'Download PNG';
+  }
 }
 
 // ---------- PWA ----------
@@ -546,7 +554,7 @@ const VS = `#version 300 es
 void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
 const FS_GRADE = `#version 300 es
 precision highp float;
-uniform sampler2D uSrc; uniform vec2 uCenter, uSrcSize, uOutSize, uRot; uniform float uScale, uEx, uCt, uFade, uWarm, uSat;
+uniform sampler2D uSrc; uniform vec2 uCenter, uSrcSize, uOutSize, uRot; uniform float uScale, uEx, uCt, uFade, uWarm, uSat, uCross;
 out vec4 o;
 void main(){
   vec2 p = vec2(gl_FragCoord.x, uOutSize.y - gl_FragCoord.y) - uOutSize * .5;
@@ -558,6 +566,8 @@ void main(){
   float L = dot(c, vec3(.299, .587, .114)), sh = pow(1. - clamp(L, 0., 1.), 2.);
   c += vec3(-.018, .012, .02) * sh + vec3(.012, 0., -.01) * L * L;
   float L2 = dot(c, vec3(.299, .587, .114)); c = L2 + (c - L2) * uSat;
+  if (uCross > 0.) { float x = clamp(L2, 0., 1.), sh2 = (1. - x) * (1. - x); vec3 cc = clamp(c, 0., 1.), ss = cc * cc * (3. - 2. * cc);
+    c += uCross * (vec3(.35, .15, 0.) * (ss - c) + vec3(.06, .03, -.07) * x * x + vec3(-.05, .02, .08) * sh2); }
   c = vec3(uFade, uFade * 1.02, uFade * 1.08) + c * vec3(1. - uFade, 1. - uFade, 1. - uFade * .9);
   o = vec4(clamp(c, 0., 1.), 1.);
 }`;
@@ -630,7 +640,7 @@ function renderGL(pw, ph, Q, v, P) {
     gl.uniform2f(grade.u('uCenter'), v.cx, v.cy); gl.uniform2f(grade.u('uSrcSize'), r.width, r.height); gl.uniform2f(grade.u('uOutSize'), pw, ph);
     gl.uniform2f(grade.u('uRot'), Math.cos(v.t), Math.sin(v.t)); gl.uniform1f(grade.u('uScale'), 1 / (v.s * Q));
     gl.uniform1f(grade.u('uEx'), Math.pow(2, P.exposure * 1.2)); gl.uniform1f(grade.u('uCt'), 1 + P.contrast); gl.uniform1f(grade.u('uFade'), P.fade * .11);
-    gl.uniform1f(grade.u('uWarm'), P.warmth); gl.uniform1f(grade.u('uSat'), 1 + P.saturation);
+    gl.uniform1f(grade.u('uWarm'), P.warmth); gl.uniform1f(grade.u('uSat'), 1 + P.saturation); gl.uniform1f(grade.u('uCross'), P.cross || 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindTexture(gl.TEXTURE_2D, fboTex); gl.generateMipmap(gl.TEXTURE_2D);
     // pass 2: glow + vignette + grain to the canvas
@@ -644,7 +654,7 @@ function renderGL(pw, ph, Q, v, P) {
 }
 // user switch
 const gpuBox = $('#gpu');
-function syncGpu() { const ok = !!glInit(); gpuBox.disabled = !ok; gpuBox.checked = ok && state.gpu; $('#gpulabel').textContent = ok ? 'Use GPU acceleration (faster)' : 'GPU acceleration isn’t available on this device'; }
+function syncGpu() { const ok = !!glInit(); const gb = $('#gpubtn'); gb.textContent = ok ? (state.gpu ? '⚡ GPU: On' : '⚡ GPU: Off') : '⚡ GPU: n/a'; gb.classList.toggle('on', ok && state.gpu); gb.setAttribute('aria-pressed', String(ok && state.gpu)); gpuBox.disabled = !ok; gpuBox.checked = ok && state.gpu; $('#gpulabel').textContent = ok ? 'Use GPU acceleration (faster)' : 'GPU acceleration isn’t available on this device'; }
 gpuBox.addEventListener('change', () => { state.gpu = gpuBox.checked; try { localStorage.setItem('instant.gpu', state.gpu ? '1' : '0'); } catch {} rsrcReset(); render(); syncGpu(); });
 function rsrcReset() { srcFor = null; }
 syncGpu();
@@ -655,3 +665,8 @@ function resetAll() {                                    // defaults for a new p
   Object.assign(state, { fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '' });
   $('#caption').value = ''; syncDate(); syncUI(); $('#panel').scrollTop = 0;
 }
+
+$('#gpubtn').addEventListener('click', () => {           // header switch; mirrors the checkbox in Film look
+  if (gpuBox.disabled) return msg('GPU acceleration isn’t available on this device.', 'info');
+  gpuBox.checked = !gpuBox.checked; gpuBox.dispatchEvent(new Event('change'));
+});

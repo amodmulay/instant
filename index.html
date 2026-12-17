@@ -107,13 +107,14 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
  body.hasimg #toast{bottom:calc(env(safe-area-inset-bottom) + 90px)}
 }
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,18,17,.7);border-radius:16px;z-index:3;font-size:14px;color:var(--mut)}#busy::before{content:'';width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;margin-right:10px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#gpubtn.on{border-color:var(--acc);color:var(--acc)}
 </style>
 </head>
 <body>
 <header>
   <svg width="26" height="26" viewBox="0 0 512 512"><rect x="96" y="40" width="320" height="432" rx="24" fill="#f6f1e6"/><rect x="128" y="72" width="256" height="256" rx="6" fill="#d9824b"/></svg>
   <h1>Instant</h1>
-  <button id="aboutbtn" style="margin-left:auto;padding:4px 10px;font-size:12px">About</button><span class="tag" style="margin-left:12px"><span class="dot"></span>Your photos never leave your device</span>
+  <button id="aboutbtn" style="margin-left:auto;padding:4px 10px;font-size:12px">About</button><button id="gpubtn" aria-pressed="true" style="margin-left:8px;padding:4px 10px;font-size:12px" title="Turn GPU acceleration on or off">⚡ GPU: On</button><span class="tag" style="margin-left:12px"><span class="dot"></span>Your photos never leave your device</span>
 </header>
 <main>
   <section class="stage" id="stage">
@@ -174,6 +175,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
       <input type="date" id="datevalue" hidden aria-label="Date on the print" style="margin-top:8px">
     </div>
     <div class="actions">
+      <button class="primary wide" id="savephotos" hidden>Save to Photos</button>
       <button class="primary" id="save">Save PNG</button>
       <button id="share" hidden>Share</button>
       <button id="redevelop">Develop again</button>
@@ -223,7 +225,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
 <div id="splash" role="dialog" aria-label="Welcome">
   <div class="center">
     <h1>Instant</h1>
-    <p class="sub"><b>Any photo, instant-film perfect.</b><br>Mini, Square and Wide formats · six film looks · fine-tune glow, grain and fade · handwritten captions and date stamps · reframe with drag and zoom · save or share as PNG · works offline · your photos never leave your device.</p>
+    <p class="sub"><b>Any photo, instant-film perfect.</b><br>Mini, Square and Wide formats · seven film looks · fine-tune glow, grain and fade · handwritten captions and date stamps · reframe with drag and zoom · save or share as PNG · works offline · your photos never leave your device.</p>
     <div class="nudge" id="splashnudge" hidden>♥ Install this app for the best experience.</div>
   </div>
   <div class="sp" id="sp"></div>
