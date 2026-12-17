@@ -50,7 +50,7 @@ aside{display:flex;flex-direction:column;gap:16px}
 label.sl{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:6px 0}
 label.sl output{text-align:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--acc)}
-input[type=text]{width:100%;background:#171513;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+input[type=text],input[type=date]{width:100%;background:#171513;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mut)}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .actions .wide{grid-column:1/-1}
@@ -170,6 +170,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
       <h3>Caption</h3>
       <input type="text" id="caption" maxlength="40" placeholder="Write on the border…">
       <label class="chk"><input type="checkbox" id="datestamp"> Add date stamp</label>
+      <input type="date" id="datevalue" hidden aria-label="Date on the print" style="margin-top:8px">
     </div>
     <div class="actions">
       <button class="primary" id="save">Save PNG</button>

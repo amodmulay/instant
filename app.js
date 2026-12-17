@@ -29,7 +29,7 @@ const PRESETS = {
   'B&W':    { exposure: .05, contrast: .30, saturation: -1, warmth: .10, fade: .30, glow: .30, grain: .55, vignette: .45 },
 };
 
-const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false };
+const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '' };
 const card = $('#card'), cctx = card.getContext('2d');
 const photo = document.createElement('canvas'), pctx = photo.getContext('2d', { willReadFrequently: true });
 const small = document.createElement('canvas'), sctx = small.getContext('2d');
@@ -57,7 +57,9 @@ $('#presets').addEventListener('click', (e) => { const n = e.target.dataset.p; i
 $('#formats').addEventListener('click', (e) => { const f = e.target.dataset.f; if (!f) return; state.fmt = f; state.px = state.py = .5; syncUI(); schedule(); });
 $('#zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; syncUI(); schedule(); });
 $('#caption').addEventListener('input', (e) => { state.caption = e.target.value; schedule(); });
-$('#datestamp').addEventListener('change', (e) => { state.date = e.target.checked; schedule(); });
+const syncDate = () => { const i = $('#datevalue'); i.hidden = !state.date; i.value = state.dateVal || new Date().toLocaleDateString('en-CA'); $('#datestamp').checked = state.date; };
+$('#datestamp').addEventListener('change', (e) => { state.date = e.target.checked; syncDate(); schedule(); });
+$('#datevalue').addEventListener('input', (e) => { state.dateVal = e.target.value; schedule(); });
 
 // ---------- loading images ----------
 const MAX_BYTES = 80 * 1024 * 1024, MAX_PIXELS = 200e6;
@@ -280,7 +282,7 @@ function render() {
     c.save(); c.translate(G.cw / 2, by + bh * .5); c.rotate(-.012); c.globalAlpha = .88; c.fillText(state.caption, 0, 0); c.restore();
   }
   if (state.date) {
-    const dt = new Date(), s = `'${String(dt.getFullYear()).slice(2)} ${dt.getMonth() + 1} ${dt.getDate()}`;
+    const dt = state.dateVal ? new Date(state.dateVal + 'T12:00:00') : new Date(), s = `'${String(dt.getFullYear()).slice(2)} ${dt.getMonth() + 1} ${dt.getDate()}`;
     c.font = `${G.pw * .045}px "Courier New",monospace`; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
     c.fillStyle = '#ff8a2a'; c.shadowColor = 'rgba(255,120,0,.9)'; c.shadowBlur = 8; c.fillText(s, G.ox + G.pw - 22, G.oy + G.ph - 22); c.shadowBlur = 0;
   }
@@ -495,7 +497,7 @@ const idb = {
   set(k, v) { return this.tx('readwrite', (s) => s.put(v, k)); },
   del(...ks) { return this.tx('readwrite', (s) => { ks.forEach((k) => s.delete(k)); }); },
 };
-const snap = () => ({ fmt: state.fmt, preset: state.preset, p: { ...state.p }, zoom: state.zoom, px: state.px, py: state.py, rot: state.rot, angle: state.angle, caption: state.caption, date: state.date, t: Date.now() });
+const snap = () => ({ fmt: state.fmt, preset: state.preset, p: { ...state.p }, zoom: state.zoom, px: state.px, py: state.py, rot: state.rot, angle: state.angle, caption: state.caption, date: state.date, dateVal: state.dateVal, t: Date.now() });
 let dirty = false, saveT;
 async function persistPhoto(file) {
   if (!consentOK() || !state.img) return;
@@ -521,8 +523,8 @@ $('#restorebtn').addEventListener('click', async () => {
   if (!saved) return; let bmp;
   try { bmp = await createImageBitmap(saved.b, { imageOrientation: 'from-image' }); } catch { try { bmp = await decodeViaImg(saved.b); } catch { return msg('We couldn’t restore your last photo.'); } }
   setImage(bmp); const s = saved.s;
-  if (s) { Object.assign(state, { fmt: s.fmt, preset: s.preset, p: { ...PRESETS.Classic, ...s.p }, zoom: s.zoom, px: s.px, py: s.py, rot: s.rot, angle: s.angle, caption: s.caption || '', date: !!s.date });
-    $('#caption').value = state.caption; $('#datestamp').checked = state.date; syncUI(); render(); }
+  if (s) { Object.assign(state, { fmt: s.fmt, preset: s.preset, p: { ...PRESETS.Classic, ...s.p }, zoom: s.zoom, px: s.px, py: s.py, rot: s.rot, angle: s.angle, caption: s.caption || '', date: !!s.date, dateVal: s.dateVal || '' });
+    $('#caption').value = state.caption; syncDate(); syncUI(); render(); }
   $('#restore').hidden = true;
 });
 $('#restoredel').addEventListener('click', () => { idb.del('photo', 'settings').catch(() => {}); saved = null; $('#restore').hidden = true; });
