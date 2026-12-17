@@ -83,6 +83,7 @@ async function loadFileInner(file) {
   setImage(bmp); track('photo_loaded'); if (state.img) persistPhoto(file);
 }
 function setImageUnsafe(src) {
+  resetAll();                                            // every new photo starts from defaults
   // Downscale huge photos to keep memory sane.
   const w = src.width, h = src.height, k = Math.min(1, 2800 / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -298,13 +299,17 @@ $('#redevelop').addEventListener('click', develop);
 const toBlob = () => { clearTimeout(fullT); draft = false; render(); return new Promise((r) => card.toBlob(r, 'image/png')); };   // exports are always full quality
 $('#save').addEventListener('click', async () => {
   const b = await toBlob(), a = document.createElement('a');
-  a.href = URL.createObjectURL(b); a.download = `instant-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  a.href = URL.createObjectURL(b); a.download = fileName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })) {
   $('#share').hidden = false;
+  if (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {   // phones: saving to the gallery is the main action
+    $('#share').textContent = 'Save to Photos'; $('#share').classList.add('primary'); $('#save').classList.remove('primary'); $('#save').textContent = 'Download PNG';
+    $('#share').parentNode.insertBefore($('#share'), $('#save'));
+  }
   $('#share').addEventListener('click', async () => {
-    const f = new File([await toBlob()], 'instant.png', { type: 'image/png' });
-    try { await navigator.share({ files: [f] }); } catch {}
+    const f = new File([await toBlob()], fileName(), { type: 'image/png' });
+    try { await navigator.share({ files: [f] }); } catch (e) { if (e && e.name !== 'AbortError') $('#save').click(); }
   });
 }
 
@@ -643,3 +648,10 @@ function syncGpu() { const ok = !!glInit(); gpuBox.disabled = !ok; gpuBox.checke
 gpuBox.addEventListener('change', () => { state.gpu = gpuBox.checked; try { localStorage.setItem('instant.gpu', state.gpu ? '1' : '0'); } catch {} rsrcReset(); render(); syncGpu(); });
 function rsrcReset() { srcFor = null; }
 syncGpu();
+
+function fileName() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `Instant_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; }
+function resetAll() {                                    // defaults for a new photo (GPU choice and consent are kept)
+  cancelAnimationFrame(tw);
+  Object.assign(state, { fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '' });
+  $('#caption').value = ''; syncDate(); syncUI(); $('#panel').scrollTop = 0;
+}

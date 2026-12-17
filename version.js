@@ -1,1 +1,1 @@
-self.APP_VERSION = '1.0.7';   // bump on every release; the service worker cache and the footer both read this
+self.APP_VERSION = '1.0.8';   // bump on every release; the service worker cache and the footer both read this
