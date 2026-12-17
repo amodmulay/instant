@@ -73,7 +73,7 @@ async function loadFile(file) {
     return msg(isHeic ? 'This browser can’t open HEIC photos. Please use a JPEG instead (iPhone: Settings → Camera → Formats → Most Compatible).' : 'We couldn’t read this photo. It may be damaged or in an unsupported format.'); } }
   if (!bmp.width || !bmp.height) return msg('We couldn’t read this photo. It may be damaged or in an unsupported format.');
   if (bmp.width * bmp.height > MAX_PIXELS) return msg('This photo’s resolution is too high for a phone browser. Please choose a smaller version.');
-  setImage(bmp); track('photo_loaded');
+  setImage(bmp); track('photo_loaded'); if (state.img) persistPhoto(file);
 }
 function setImageUnsafe(src) {
   // Downscale huge photos to keep memory sane.
@@ -405,7 +405,7 @@ function openLegal(first) {
   $('#lall').hidden = !(c.analyticsUrl); $('#less').textContent = c.analyticsUrl ? 'Accept terms only (no stats)' : 'Accept and continue';
   if (!legal.open) legal.showModal();
 }
-function legalIfNeeded() { if (!consentOK()) openLegal(true); else track('app_open'); }
+function legalIfNeeded() { if (!consentOK()) openLegal(true); else { track('app_open'); checkRestore(); } }
 legal.addEventListener('cancel', (e) => { if (!consentOK()) e.preventDefault(); });
 const accept = (stats) => { mem = { v: TERMS_V, stats, cid: (mem && mem.cid) || (stats ? rid() : ''), at: Date.now() }; if (stats && !mem.cid) mem.cid = rid(); store.set(mem); legal.close(); if (firstRun) track('app_open'); };
 $('#lall').addEventListener('click', () => accept(true));
@@ -466,3 +466,44 @@ function anon(t, extra) {
 // mobile: page scrolls by default; 'Move / zoom photo' turns on drag + pinch on the photo
 $('#movebtn').addEventListener('click', () => { const on = card.classList.toggle('move'); $('#movebtn').classList.toggle('on', on); $('#movebtn').textContent = on ? '✓ Done moving' : '✥ Move / zoom photo'; });
 $('#gotoctl').addEventListener('click', () => { card.classList.remove('move'); $('#movebtn').classList.remove('on'); $('#movebtn').textContent = '✥ Move / zoom photo'; $('#panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+// ---------- autosave / restore (IndexedDB on this device only) ----------
+const idb = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('instant', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async tx(mode, fn) { this.db = this.db || await this.open(); return new Promise((res, rej) => { const t = this.db.transaction('s', mode), out = fn(t.objectStore('s')); t.oncomplete = () => res(out && out.result); t.onerror = t.onabort = () => rej(t.error); }); },
+  get(k) { return this.tx('readonly', (s) => s.get(k)); },
+  set(k, v) { return this.tx('readwrite', (s) => s.put(v, k)); },
+  del(...ks) { return this.tx('readwrite', (s) => { ks.forEach((k) => s.delete(k)); }); },
+};
+const snap = () => ({ fmt: state.fmt, preset: state.preset, p: { ...state.p }, zoom: state.zoom, px: state.px, py: state.py, rot: state.rot, angle: state.angle, caption: state.caption, date: state.date, t: Date.now() });
+let dirty = false, saveT;
+async function persistPhoto(file) {
+  if (!consentOK() || !state.img) return;
+  try {
+    let b = file; if (!b || b.size > 30 * 1024 * 1024) b = await new Promise((r) => state.img.toBlob(r, 'image/jpeg', .92));   // very large originals: keep the working copy instead
+    await idb.set('photo', b); await idb.set('settings', snap()); navigator.storage && navigator.storage.persist && navigator.storage.persist();
+  } catch {}
+}
+async function flush() { if (!dirty || !state.img || !consentOK()) return; dirty = false; try { await idb.set('settings', snap()); } catch {} }
+function markDirty() { if (!state.img) return; dirty = true; clearTimeout(saveT); saveT = setTimeout(flush, 1500); }
+{ const r0 = render; render = function () { r0(); markDirty(); }; }
+setInterval(flush, 10000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); addEventListener('pagehide', flush);
+$('#sample').addEventListener('click', () => persistPhoto(null));
+$('#newphoto').addEventListener('click', () => { dirty = false; clearTimeout(saveT); idb.del('photo', 'settings').catch(() => {}); });
+
+let saved = null;
+async function checkRestore() {
+  if (state.img || !consentOK() || !window.indexedDB) return;
+  try { const b = await idb.get('photo'); if (!b) return; saved = { b, s: await idb.get('settings') }; $('#restore').hidden = false; } catch {}
+}
+$('#restorebtn').addEventListener('click', async () => {
+  if (!saved) return; let bmp;
+  try { bmp = await createImageBitmap(saved.b, { imageOrientation: 'from-image' }); } catch { try { bmp = await decodeViaImg(saved.b); } catch { return msg('We couldn’t restore your last photo.'); } }
+  setImage(bmp); const s = saved.s;
+  if (s) { Object.assign(state, { fmt: s.fmt, preset: s.preset, p: { ...PRESETS.Classic, ...s.p }, zoom: s.zoom, px: s.px, py: s.py, rot: s.rot, angle: s.angle, caption: s.caption || '', date: !!s.date });
+    $('#caption').value = state.caption; $('#datestamp').checked = state.date; syncUI(); render(); }
+  $('#restore').hidden = true;
+});
+$('#restoredel').addEventListener('click', () => { idb.del('photo', 'settings').catch(() => {}); saved = null; $('#restore').hidden = true; });

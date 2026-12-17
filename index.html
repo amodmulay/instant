@@ -92,13 +92,19 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
 .mob{display:none;gap:8px;margin-top:12px;justify-content:center}
 @media(max-width:820px){
  .stage{min-height:0;padding:10px;flex-direction:column}
- body.hasimg .stage{position:sticky;top:0;z-index:4;box-shadow:0 10px 18px rgba(0,0,0,.5)}
- #card{max-height:34vh;max-height:34dvh;touch-action:pan-y}#card.move{touch-action:none}
- body.hasimg .mob{display:flex;position:absolute;top:8px;right:8px;margin:0}.mob #gotoctl{display:none}
- .mob button{font-size:12px;padding:6px 10px;min-height:0;background:rgba(36,33,32,.92)}.mob button.on{border-color:var(--acc);color:var(--acc)}
  main{padding:12px;gap:14px}
  #band .sp small{display:none}#band .cell{height:32px;font-size:11px}#band .sp{background:linear-gradient(transparent,var(--bg) 18%);padding-top:14px}#band .grid{grid-template-columns:repeat(4,1fr);gap:6px}
  body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 100px)}body.hasband #toast{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+ body.hasimg{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+ body.hasimg header{flex:none;padding:8px 14px}body.hasimg .tag{display:none}
+ body.hasimg main{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px 10px;max-width:none;width:100%;margin:0}
+ body.hasimg .stage{flex:2 1 0;min-height:0;padding:8px;justify-content:center}
+ body.hasimg #card{max-height:100%;max-width:100%;touch-action:none}
+ body.hasimg .mob{display:none}
+ body.hasimg #panel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
+ body.hasimg #band{position:static;flex:none;padding:0 10px}body.hasimg #band .sp{background:none;padding:2px 0}
+ body.hasimg footer{position:static;flex:none;padding:2px 10px 6px;background:none}
+ body.hasimg #toast{bottom:calc(env(safe-area-inset-bottom) + 90px)}
 }
 </style>
 </head>
@@ -113,6 +119,9 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
     <div class="drop" id="drop">
       <h2>Make it an instant photo</h2>
       <p>Drop a picture here, or pick one. It never leaves your device.</p>
+      <div id="restore" class="install" hidden style="margin:0 auto 18px;text-align:center"><b>Welcome back</b>
+        <p class="hint" style="margin:4px 0 10px">Your last photo and edits were saved on this device.</p>
+        <div class="row"><button class="primary" id="restorebtn">Restore my photo</button><button id="restoredel">Discard</button></div></div>
       <div class="row">
         <label class="btn primary">Choose photo<input type="file" id="file" accept="image/*" hidden></label>
         <label class="btn">Take photo<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
@@ -182,7 +191,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
 <li>We may change or stop the app, or update these terms. We will ask you to accept again if the terms change materially.</li></ul>
 <h4>Privacy</h4>
 <ul><li><b>Your photos never leave your device.</b> They are processed in your browser and are never uploaded or stored by us.</li>
-<li>Saved on your device only: your choices here, and a copy of the app so it works offline.</li>
+<li>Saved on your device only: your choices here, a copy of the app so it works offline, and your last photo with its edit settings so you can pick up after a crash or accidental close. This never leaves your device and is deleted when you tap “New photo” or “Discard”.</li>
 <li><b>Optional anonymous usage statistics</b> (only with “Accept all”): which features are used, app version, device type (iPhone, Android or desktop), whether the app is installed, your approximate country (worked out by our server; your IP address is not stored), and a random install ID that is not linked to who you are, used to count unique devices.</li>
 <li><b>Sponsor logo views are counted anonymously</b> for everyone (no ID, no cookie, nothing stored on your device): how many times the sponsor strip was shown, whether it was skipped, and approximate country and device type, worked out by our server without storing your IP address.</li>
 <li>We never collect photos, captions, names, email addresses or precise location, and we use no advertising trackers.</li>
