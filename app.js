@@ -29,7 +29,7 @@ const PRESETS = {
   'B&W':    { exposure: .05, contrast: .30, saturation: -1, warmth: .10, fade: .30, glow: .30, grain: .55, vignette: .45 },
 };
 
-const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '' };
+const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, gpu: (() => { try { return localStorage.getItem('instant.gpu') !== '0'; } catch { return true; } })(), caption: '', date: false, dateVal: '' };
 const card = $('#card'), cctx = card.getContext('2d');
 const photo = document.createElement('canvas'), pctx = photo.getContext('2d', { willReadFrequently: true });
 const small = document.createElement('canvas'), sctx = small.getContext('2d');
@@ -184,9 +184,11 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
 
 function renderPhoto() {
-  const g0 = geom(), Q = draft ? .5 : 1, pw = Math.round(g0.pw * Q), ph = Math.round(g0.ph * Q), P = state.p;   // draft = half-res preview while interacting
+  const g0 = geom(), Q = draft && !glOn() ? .5 : 1, pw = Math.round(g0.pw * Q), ph = Math.round(g0.ph * Q), P = state.p;   // draft = half-res preview while interacting
   photo.width = pw; photo.height = ph;
-  const v = view(); pctx.imageSmoothingQuality = 'high';
+  const v = view();
+  if (glOn() && renderGL(pw, ph, Q, v, P)) { photoSrc = glc; return; }    // GPU path
+  photoSrc = photo; pctx.imageSmoothingQuality = 'high';
   pctx.save(); pctx.translate(pw / 2, ph / 2); pctx.rotate(v.t); pctx.scale(v.s * Q, v.s * Q); pctx.drawImage(v.r, -v.cx, -v.cy); pctx.restore();
 
   // 1) tone & colour grade
@@ -262,7 +264,7 @@ function render() {
   const eg = c.createLinearGradient(0, G.ch * .82, 0, G.ch); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(120,100,70,.07)'); c.fillStyle = eg; c.fillRect(0, G.ch * .82, G.cw, G.ch * .18);
   // photo window with recessed edge
   c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8; c.shadowOffsetY = 1; c.fillStyle = '#222'; c.fillRect(G.ox - 1, G.oy - 1, G.pw + 2, G.ph + 2); c.restore();
-  c.drawImage(photo, G.ox, G.oy, G.pw, G.ph);
+  c.drawImage(photoSrc, G.ox, G.oy, G.pw, G.ph);
   // inner border shading
   c.save(); c.beginPath(); c.rect(G.ox, G.oy, G.pw, G.ph); c.clip();
   c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 6; c.strokeRect(G.ox, G.oy, G.pw, G.ph);
@@ -531,3 +533,113 @@ $('#restoredel').addEventListener('click', () => { idb.del('photo', 'settings').
 
 $('#formats').addEventListener('click', (e) => e.target.dataset.f && pulse());
 ['rotl', 'rotr'].forEach((i) => $('#' + i).addEventListener('click', pulse));
+
+// ---------- optional GPU rendering (WebGL2); the canvas code above is the fallback ----------
+var photoSrc = photo;
+const glc = document.createElement('canvas'); let GL = null, glFail = false, srcTex = null, srcFor = null, fboTex = null, fbo = null, fboW = 0, fboH = 0, noiseTex = null;
+const VS = `#version 300 es
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2. - 1., 0., 1.); }`;
+const FS_GRADE = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc; uniform vec2 uCenter, uSrcSize, uOutSize, uRot; uniform float uScale, uEx, uCt, uFade, uWarm, uSat;
+out vec4 o;
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uOutSize.y - gl_FragCoord.y) - uOutSize * .5;
+  vec2 s = uCenter + vec2(p.x * uRot.x + p.y * uRot.y, -p.x * uRot.y + p.y * uRot.x) * uScale;
+  vec3 c = texture(uSrc, s / uSrcSize).rgb * uEx;
+  c = (c - .5) * uCt + .5;
+  vec3 hi = .8 + (1. - exp(-(c - .8) * 5.)) * .2; c = mix(c, hi, step(.8, c));
+  c *= vec3(1. + uWarm * .12, 1. + uWarm * .02, 1. - uWarm * .14);
+  float L = dot(c, vec3(.299, .587, .114)), sh = pow(1. - clamp(L, 0., 1.), 2.);
+  c += vec3(-.018, .012, .02) * sh + vec3(.012, 0., -.01) * L * L;
+  float L2 = dot(c, vec3(.299, .587, .114)); c = L2 + (c - L2) * uSat;
+  c = vec3(uFade, uFade * 1.02, uFade * 1.08) + c * vec3(1. - uFade, 1. - uFade, 1. - uFade * .9);
+  o = vec4(clamp(c, 0., 1.), 1.);
+}`;
+const FS_POST = `#version 300 es
+precision highp float;
+uniform sampler2D uA, uNoise; uniform vec2 uOutSize; uniform float uGlow, uVig, uGrain, uQ;
+out vec4 o;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uOutSize; vec3 c = texture(uA, uv).rgb;
+  if (uGlow > .01) {
+    float lb = log2(uQ);
+    vec3 b1 = textureLod(uA, uv, max(0., 3. + lb)).rgb, b2 = textureLod(uA, uv, max(0., 5. + lb)).rgb;
+    c = mix(c, 1. - (1. - c) * (1. - b1), uGlow * .38);
+    c = mix(c, 1. - (1. - c) * (1. - b2), uGlow * .18);
+  }
+  vec2 px = vec2(gl_FragCoord.x, uOutSize.y - gl_FragCoord.y);
+  if (uVig > .01) {
+    float r0 = min(uOutSize.x, uOutSize.y) * .3, r1 = length(uOutSize) * .56;
+    float t = clamp((length(px - uOutSize * .5) - r0) / (r1 - r0), 0., 1.);
+    c = mix(c, vec3(20., 10., 5.) / 255., uVig * .62 * t);
+  }
+  if (uGrain > .01) {
+    ivec2 q = ivec2(floor(px / uQ)) & ivec2(511);
+    float n = (texelFetch(uNoise, q, 0).r - .5) * uGrain * 34. / 255. * (1.1 - abs((c.r + c.g + c.b) / 3. - .5));
+    c += vec3(n, n, n * 1.05);
+  }
+  o = vec4(clamp(c, 0., 1.), 1.);
+}`;
+function glProg(gl, fs) {
+  const mk = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); return h; };
+  const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, VS)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const loc = {}; return { p, u: (n) => (loc[n] ??= gl.getUniformLocation(p, n)) };
+}
+function glInit() {
+  if (GL || glFail) return GL;
+  try {
+    const gl = glc.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true }); if (!gl) throw new Error('no webgl2');
+    GL = { gl, grade: glProg(gl, FS_GRADE), post: glProg(gl, FS_POST) };
+    const nt = noiseTile(), bytes = new Uint8Array(nt.length); for (let i = 0; i < nt.length; i++) bytes[i] = Math.round((nt[i] + .5) * 255);
+    noiseTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 512, 0, gl.RED, gl.UNSIGNED_BYTE, bytes);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    srcTex = gl.createTexture(); fboTex = gl.createTexture(); fbo = gl.createFramebuffer();
+    glc.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glFail = true; GL = null; schedule(); });
+  } catch (e) { console.warn('GPU unavailable, using CPU renderer:', e.message); glFail = true; GL = null; }
+  return GL;
+}
+const glOn = () => state.gpu && !!glInit();
+function renderGL(pw, ph, Q, v, P) {
+  try {
+    const { gl, grade, post } = GL, r = v.r;
+    if (Math.max(r.width, r.height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return false;
+    if (glc.width !== pw || glc.height !== ph) { glc.width = pw; glc.height = ph; }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    if (srcFor !== r) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, r); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); srcFor = r;
+    }
+    if (fboW !== pw || fboH !== ph) {
+      gl.bindTexture(gl.TEXTURE_2D, fboTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, pw, ph, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0); fboW = pw; fboH = ph;
+    }
+    // pass 1: geometry + colour grade into the offscreen texture
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, pw, ph); gl.useProgram(grade.p);
+    gl.bindTexture(gl.TEXTURE_2D, srcTex); gl.uniform1i(grade.u('uSrc'), 0);
+    gl.uniform2f(grade.u('uCenter'), v.cx, v.cy); gl.uniform2f(grade.u('uSrcSize'), r.width, r.height); gl.uniform2f(grade.u('uOutSize'), pw, ph);
+    gl.uniform2f(grade.u('uRot'), Math.cos(v.t), Math.sin(v.t)); gl.uniform1f(grade.u('uScale'), 1 / (v.s * Q));
+    gl.uniform1f(grade.u('uEx'), Math.pow(2, P.exposure * 1.2)); gl.uniform1f(grade.u('uCt'), 1 + P.contrast); gl.uniform1f(grade.u('uFade'), P.fade * .11);
+    gl.uniform1f(grade.u('uWarm'), P.warmth); gl.uniform1f(grade.u('uSat'), 1 + P.saturation);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, fboTex); gl.generateMipmap(gl.TEXTURE_2D);
+    // pass 2: glow + vignette + grain to the canvas
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, pw, ph); gl.useProgram(post.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboTex); gl.uniform1i(post.u('uA'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.uniform1i(post.u('uNoise'), 1);
+    gl.uniform2f(post.u('uOutSize'), pw, ph); gl.uniform1f(post.u('uGlow'), P.glow); gl.uniform1f(post.u('uVig'), P.vignette); gl.uniform1f(post.u('uGrain'), P.grain); gl.uniform1f(post.u('uQ'), Q);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+    return true;
+  } catch (e) { console.warn('GPU render failed, falling back:', e.message); glFail = true; GL = null; return false; }
+}
+// user switch
+const gpuBox = $('#gpu');
+function syncGpu() { const ok = !!glInit(); gpuBox.disabled = !ok; gpuBox.checked = ok && state.gpu; $('#gpulabel').textContent = ok ? 'Use GPU acceleration (faster)' : 'GPU acceleration isn’t available on this device'; }
+gpuBox.addEventListener('change', () => { state.gpu = gpuBox.checked; try { localStorage.setItem('instant.gpu', state.gpu ? '1' : '0'); } catch {} rsrcReset(); render(); syncGpu(); });
+function rsrcReset() { srcFor = null; }
+syncGpu();
