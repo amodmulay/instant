@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Instant — instant-film photo maker</title>
+<meta name="theme-color" content="#1a1816">
+<meta name="description" content="Turn any photo into an instant-film print. Runs entirely in your browser — nothing is uploaded.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; manifest-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Instant"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="format-detection" content="telephone=no">
+<style>
+:root{--bg:#1a1816;--panel:#242120;--line:#3a3532;--tx:#f1ece4;--mut:#a39a8f;--acc:#f0a35a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{min-height:100vh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;letter-spacing:.02em}
+header .tag{margin-left:auto;color:var(--mut);font-size:12px;display:flex;align-items:center;gap:6px}
+header .dot{width:8px;height:8px;border-radius:50%;background:#7bc47f}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding:20px;max-width:1200px;margin:auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:60vh;background:radial-gradient(circle at 50% 30%,#2b2724,#171513);border-radius:16px;padding:24px;border:1px solid var(--line)}
+#card{max-width:100%;max-height:78vh;width:auto;height:auto;filter:drop-shadow(0 18px 28px rgba(0,0,0,.55));touch-action:none;cursor:grab;display:none}
+#card.dragging{cursor:grabbing}
+#card.develop{animation:dev 3.2s ease-out}
+@keyframes dev{0%{filter:drop-shadow(0 18px 28px rgba(0,0,0,.55)) brightness(1.5) contrast(.25) saturate(0) sepia(.5) hue-rotate(120deg)}
+40%{filter:drop-shadow(0 18px 28px rgba(0,0,0,.55)) brightness(1.25) contrast(.5) saturate(.3)}
+100%{filter:drop-shadow(0 18px 28px rgba(0,0,0,.55))}}
+.drop{text-align:center;max-width:380px}
+.drop h2{margin:0 0 6px;font-weight:600}
+.drop p{color:var(--mut);margin:0 0 18px}
+.stage.over{outline:2px dashed var(--acc);outline-offset:-8px}
+button,.btn,select,input[type=text]{font:inherit}
+.btn,button{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn:hover,button:hover{border-color:var(--mut)}
+.btn.primary,button.primary{background:var(--acc);color:#2a1a08;border-color:var(--acc);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+aside{display:flex;flex-direction:column;gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.box h3{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.seg button{padding:8px 4px;font-size:13px}
+.seg button.on{border-color:var(--acc);color:var(--acc)}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.presets button{padding:8px 4px;font-size:13px}
+.presets button.on{border-color:var(--acc);color:var(--acc)}
+label.sl{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:6px 0}
+label.sl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=text]{width:100%;background:#171513;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--mut)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions .wide{grid-column:1/-1}
+.hint{font-size:12px;color:var(--mut);margin:8px 0 0}
+[hidden]{display:none!important}
+#splash{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 35%,#2e2925,#141211);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;transition:opacity .6s}
+#splash.top{flex-direction:column-reverse}
+#splash.out{opacity:0;pointer-events:none}
+#splash h1{font-size:clamp(56px,13vw,140px);margin:0;font-weight:700;letter-spacing:-.04em;background:linear-gradient(180deg,#fff,#cdbfae);-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise 1s ease-out}
+#splash .sub{font-size:clamp(14px,2.2vw,20px);color:var(--mut);max-width:640px;margin:14px 0 0;line-height:1.6;animation:rise 1.4s ease-out}
+#splash .sub b{color:var(--tx);font-weight:500}
+#splash .nudge{margin-top:22px;font-size:13px;color:var(--acc)}
+#splash .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sp{width:100%;max-width:640px;padding:10px 0}
+.sp small{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#6f675e;margin-bottom:10px}
+.sp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.sp .cell{height:48px;border:1px solid #2f2a27;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#8d857b;font-size:13px;padding:6px}
+.sp .cell img{max-height:100%;max-width:100%;object-fit:contain;opacity:.85}
+#splash .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);width:0}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.install{margin-top:22px;text-align:left;max-width:420px;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#1d1a19}
+.install summary{cursor:pointer;color:var(--acc);font-weight:600}
+.heart{color:#ff5a7a;display:inline-block;animation:beat 1.6s infinite}@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}}
+.install ul{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:13px}
+.install li{margin:5px 0}.install li.me{color:var(--tx)}.install li.me::marker{color:var(--acc)}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:14px;max-width:520px;width:92%;padding:22px}dialog::backdrop{background:rgba(0,0,0,.6)}dialog h2{margin:0 0 10px}dialog h4{margin:16px 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}dialog p,dialog li{font-size:13px;color:var(--mut)}dialog ul{padding-left:18px;margin:4px 0}
+html{-webkit-text-size-adjust:100%}body{min-height:100vh;min-height:100dvh;padding-bottom:calc(env(safe-area-inset-bottom) + 44px)}
+button,.btn{min-height:40px}input[type=text]{font-size:16px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 56px);transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#2c2724;border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
+#toast.info{border-left-color:#7aa7d9}#toast button{padding:6px 10px;min-height:0;font-size:13px;flex:none}#toast span{flex:1}
+footer{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);text-align:center;font-size:12px;color:var(--mut);background:linear-gradient(transparent,var(--bg) 40%);pointer-events:none}
+footer a,footer span{pointer-events:auto}footer a{color:var(--mut)}
+#legal{max-width:560px}#legal .scroll{max-height:46vh;overflow:auto;padding-right:6px;border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin:10px 0;background:#1d1a19}
+#legal .acts{display:grid;gap:8px}#legal h4{margin:12px 0 4px}
+#band{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 34px);padding:0 16px;z-index:5;pointer-events:none}
+#band .sp{margin:auto;pointer-events:auto;padding:8px 0 4px;background:linear-gradient(transparent,var(--bg) 28%)}
+#band .sp small{margin-bottom:6px}#band .cell{height:40px}a.cell{text-decoration:none;color:inherit}a.cell:hover{border-color:var(--mut)}
+body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasband #toast{bottom:calc(env(safe-area-inset-bottom) + 140px)}
+</style>
+</head>
+<body>
+<header>
+  <svg width="26" height="26" viewBox="0 0 512 512"><rect x="96" y="40" width="320" height="432" rx="24" fill="#f6f1e6"/><rect x="128" y="72" width="256" height="256" rx="6" fill="#d9824b"/></svg>
+  <h1>Instant</h1>
+  <button id="aboutbtn" style="margin-left:auto;padding:4px 10px;font-size:12px">About</button><span class="tag" style="margin-left:12px"><span class="dot"></span>Your photos never leave your device</span>
+</header>
+<main>
+  <section class="stage" id="stage">
+    <div class="drop" id="drop">
+      <h2>Make it an instant photo</h2>
+      <p>Drop a picture here, or pick one. It never leaves your device.</p>
+      <div class="row">
+        <label class="btn primary">Choose photo<input type="file" id="file" accept="image/*" hidden></label>
+        <label class="btn">Take photo<input type="file" id="cam" accept="image/*" capture="environment" hidden></label>
+        <button id="sample">Try a sample</button>
+      </div>
+      <details class="install" id="installcard" open>
+        <summary><span class="heart">♥</span> Install Instant on your device</summary>
+        <ul>
+          <li data-d="ios"><b>iPhone / iPad (Safari):</b> tap Share, then “Add to Home Screen”.</li>
+          <li data-d="android"><b>Android (Chrome):</b> tap ⋮ menu, then “Install app”.</li>
+          <li data-d="desktop"><b>Windows / Linux / Mac (Chrome, Edge):</b> click the install icon in the address bar, or menu → “Install Instant”.</li>
+          <li data-d="mac"><b>Mac (Safari):</b> File → “Add to Dock”.</li>
+        </ul>
+        <button id="install2" class="primary" hidden style="margin-top:10px">♥ Install now</button>
+      </details>
+    </div>
+    <canvas id="card"></canvas>
+  </section>
+
+  <aside id="panel" hidden>
+    <div class="box">
+      <h3>Straighten &amp; crop</h3>
+      <div class="seg"><button id="rotl" title="Rotate left">⟲ 90°</button><button id="rotr" title="Rotate right">⟳ 90°</button><button id="cropbtn">Crop…</button></div>
+      <label class="sl">Straighten<input type="range" id="angle" min="-45" max="45" step="0.1" value="0"><output></output></label>
+      <p class="hint">Straightening auto-crops to remove empty corners. <a href="#" id="resetgeo" style="color:var(--acc)" onclick="return false">Reset</a></p>
+    </div>
+    <div class="box">
+      <h3>Film format</h3>
+      <div class="seg" id="formats">
+        <button data-f="mini" class="on">Mini</button>
+        <button data-f="square">Square</button>
+        <button data-f="wide">Wide</button>
+      </div>
+      <p class="hint">Drag the photo to reframe · scroll or use Zoom.</p>
+      <label class="sl">Zoom<input type="range" id="zoom" min="1" max="4" step="0.01" value="1"><output></output></label>
+    </div>
+    <div class="box">
+      <h3>Film look</h3>
+      <div class="presets" id="presets"></div>
+      <div id="sliders"></div>
+    </div>
+    <div class="box">
+      <h3>Caption</h3>
+      <input type="text" id="caption" maxlength="40" placeholder="Write on the border…">
+      <label class="chk"><input type="checkbox" id="datestamp"> Add date stamp</label>
+    </div>
+    <div class="actions">
+      <button class="primary" id="save">Save PNG</button>
+      <button id="share" hidden>Share</button>
+      <button id="redevelop">Develop again</button>
+      <button id="newphoto">New photo</button>
+      <button id="install" class="wide" hidden>Install app</button>
+    </div>
+  </aside>
+</main>
+<div id="band" hidden><div class="sp" id="bandgrid"></div></div>
+<footer><span>Instant v<span id="ver"></span></span> · Works best on recent phones · <a href="#" id="privlink">Privacy &amp; Terms</a></footer>
+<div id="toast" role="alert" hidden><span id="tmsg"></span><button id="tact" hidden></button><button id="tx" aria-label="Dismiss">✕</button></div>
+<dialog id="legal"><h2>Welcome to Instant</h2>
+<p class="hint" id="legalintro">Please review and accept to continue.</p>
+<div class="scroll">
+<h4>Terms of use</h4>
+<ul><li>Instant is free and provided “as is”, without warranties of any kind. To the extent the law allows, we are not liable for any loss or damage from using it.</li>
+<li>You are responsible for the photos you use. Only use photos you own or have permission to edit, and nothing unlawful.</li>
+<li>Instant is independent and not affiliated with FUJIFILM. INSTAX and Fujifilm are trademarks of their owners.</li>
+<li>We may change or stop the app, or update these terms. We will ask you to accept again if the terms change materially.</li></ul>
+<h4>Privacy</h4>
+<ul><li><b>Your photos never leave your device.</b> They are processed in your browser and are never uploaded or stored by us.</li>
+<li>Saved on your device only: your choices here, and a copy of the app so it works offline.</li>
+<li><b>Optional anonymous usage statistics</b> (only with “Accept all”): which features are used, app version, device type (iPhone, Android or desktop), whether the app is installed, your approximate country (worked out by our server; your IP address is not stored), and a random install ID that is not linked to who you are, used to count unique devices.</li>
+<li><b>Sponsor logo views are counted anonymously</b> for everyone (no ID, no cookie, nothing stored on your device): how many times the sponsor strip was shown, whether it was skipped, and approximate country and device type, worked out by our server without storing your IP address.</li>
+<li>We never collect photos, captions, names, email addresses or precise location, and we use no advertising trackers.</li>
+<li>You can change your choice anytime via “Privacy &amp; Terms” at the bottom of the page.</li></ul>
+<p id="legalwho"></p>
+</div>
+<div class="acts"><button class="primary" id="lall">Accept all (terms + anonymous stats)</button><button id="less">Accept terms only (no stats)</button><button id="ldec">Decline</button><button id="lclose" hidden>Close</button></div>
+<p class="hint" id="decmsg" hidden>You need to accept the terms to use Instant. You can review them again any time.</p></dialog>
+<dialog id="cropdlg" style="max-width:660px"><h2>Crop</h2><p class="hint">Drag to move · drag a corner to resize. The shape follows the film format.</p>
+<canvas id="cropc" style="max-width:100%;touch-action:none;background:#111;border-radius:8px;display:block;margin:12px auto"></canvas>
+<p style="text-align:right"><button id="cropx">Cancel</button> <button class="primary" id="cropok">Apply</button></p></dialog>
+<dialog id="about"><h2>About Instant</h2>
+<p>Instant turns your photos into instant-film style prints. Your photos are processed only on your device and are never uploaded.</p>
+<h4>Open-source &amp; third-party code</h4>
+<p>This app contains <b>no third-party libraries, frameworks, fonts, images or tracking code</b>. All code, the icon and the sample image were written for this app. Nothing is loaded from third-party servers. Optional anonymous usage statistics are described in Privacy &amp; Terms.</p>
+<h4>Built with standard web technology</h4>
+<ul><li>HTML5 Canvas, Service Worker, Web App Manifest and File APIs (open web standards built into your browser)</li>
+<li>Your device's own system fonts are used for text and captions; no fonts are bundled</li></ul>
+<h4>Trademarks</h4>
+<p>Instant is an independent project. It is not affiliated with, endorsed by or sponsored by FUJIFILM Corporation. INSTAX and Fujifilm are trademarks of their respective owners and are mentioned only to describe the style of film this app imitates.</p>
+<h4>Sponsors</h4>
+<p>Sponsor names and logos shown at launch belong to their respective owners and are shown with their permission.</p>
+<p style="margin-top:14px"><button class="primary" onclick="this.closest('dialog').close()">Close</button></p></dialog>
+<script>document.getElementById('aboutbtn').onclick=()=>document.getElementById('about').showModal()</script>
+<div id="splash" role="dialog" aria-label="Welcome">
+  <div class="center">
+    <h1>Instant</h1>
+    <p class="sub"><b>Any photo, instant-film perfect.</b><br>Mini, Square and Wide formats · six film looks · fine-tune glow, grain and fade · handwritten captions and date stamps · reframe with drag and zoom · save or share as PNG · works offline · your photos never leave your device.</p>
+    <div class="nudge" id="splashnudge" hidden>♥ Install this app for the best experience.</div>
+  </div>
+  <div class="sp" id="sp"></div>
+  <div class="bar" id="bar"></div>
+</div>
+<script src="version.js"></script><script src="config.js"></script><script src="sponsors.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
