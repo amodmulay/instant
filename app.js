@@ -8,6 +8,8 @@ const FORMATS = {
   mini:   { card: [54, 86],  photo: [46, 62], top: 5, side: 4 },
   square: { card: [72, 86],  photo: [62, 62], top: 5, side: 5 },
   wide:   { card: [108, 86], photo: [99, 62], top: 5, side: 4.5 },
+  igv:    { card: [54, 67.5], photo: [54, 67.5], top: 0, side: 0, bare: true },   // Instagram 4:5 portrait, 1080x1350, no border
+  igh:    { card: [54, 28.3], photo: [54, 28.3], top: 0, side: 0, bare: true },   // Instagram 1.91:1 landscape, 1080x566, no border
 };
 
 const PARAMS = [
@@ -162,7 +164,7 @@ function tweenP(target) {                                // ease slider values t
 const pulse = () => card.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
 function geom() {
   const f = FORMATS[state.fmt];
-  return { cw: f.card[0] * PX, ch: f.card[1] * PX, pw: f.photo[0] * PX, ph: f.photo[1] * PX, ox: f.side * PX, oy: f.top * PX };
+  const R = Math.round; return { cw: R(f.card[0] * PX), ch: R(f.card[1] * PX), pw: R(f.photo[0] * PX), ph: R(f.photo[1] * PX), ox: R(f.side * PX), oy: R(f.top * PX) };
 }
 let rsrc = null;
 function rotSrc() {                       // source after 90° rotations
@@ -264,7 +266,9 @@ function render() {
   card.width = G.cw; card.height = G.ch; const c = cctx;
   c.clearRect(0, 0, G.cw, G.ch);
   // paper
-  c.save(); rr(c, 0, 0, G.cw, G.ch, 26); c.clip();
+  const bare = !!FORMATS[state.fmt].bare;                // Instagram formats: photo only, no paper border
+  c.save(); if (!bare) { rr(c, 0, 0, G.cw, G.ch, 26); c.clip(); }
+  if (!bare) {
   const pg = c.createLinearGradient(0, 0, G.cw, G.ch); pg.addColorStop(0, '#fbf8f0'); pg.addColorStop(1, '#f1ece0');
   c.fillStyle = pg; c.fillRect(0, 0, G.cw, G.ch);
   const nr = rng(99); c.globalAlpha = .05; for (let i = 0; i < 2500; i++) { c.fillStyle = nr() > .5 ? '#000' : '#fff'; c.fillRect(nr() * G.cw, nr() * G.ch, 2, 2); } c.globalAlpha = 1;
@@ -272,24 +276,25 @@ function render() {
   const eg = c.createLinearGradient(0, G.ch * .82, 0, G.ch); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(120,100,70,.07)'); c.fillStyle = eg; c.fillRect(0, G.ch * .82, G.cw, G.ch * .18);
   // photo window with recessed edge
   c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8; c.shadowOffsetY = 1; c.fillStyle = '#222'; c.fillRect(G.ox - 1, G.oy - 1, G.pw + 2, G.ph + 2); c.restore();
+  }
   c.drawImage(photoSrc, G.ox, G.oy, G.pw, G.ph);
   // inner border shading
   c.save(); c.beginPath(); c.rect(G.ox, G.oy, G.pw, G.ph); c.clip();
-  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 6; c.strokeRect(G.ox, G.oy, G.pw, G.ph);
+  if (!bare) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 6; c.strokeRect(G.ox, G.oy, G.pw, G.ph); }
   // gentle gloss
   const gl = c.createLinearGradient(G.ox, G.oy, G.ox + G.pw, G.oy + G.ph);
   gl.addColorStop(0, 'rgba(255,255,255,.14)'); gl.addColorStop(.35, 'rgba(255,255,255,0)'); gl.addColorStop(1, 'rgba(255,255,255,.05)');
-  c.fillStyle = gl; c.fillRect(G.ox, G.oy, G.pw, G.ph);
+  if (!bare) { c.fillStyle = gl; c.fillRect(G.ox, G.oy, G.pw, G.ph); }
   if (state.grid) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.beginPath();
     for (let i = 1; i < 6; i++) { c.moveTo(G.ox + G.pw * i / 6, G.oy); c.lineTo(G.ox + G.pw * i / 6, G.oy + G.ph); c.moveTo(G.ox, G.oy + G.ph * i / 6); c.lineTo(G.ox + G.pw, G.oy + G.ph * i / 6); } c.stroke(); }
   c.restore();
   // caption
-  const by = G.oy + G.ph, bh = G.ch - by;
+  const bh = bare ? Math.round(G.ch * .14) : G.ch - (G.oy + G.ph), by = bare ? G.ch - bh - 10 : G.oy + G.ph;
   if (state.caption) {
-    c.fillStyle = '#3b3a44'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = bare ? '#fff' : '#3b3a44'; c.textAlign = 'center'; c.textBaseline = 'middle';
     let size = bh * .34; const font = (s) => `${s}px "Segoe Print","Bradley Hand","Noteworthy","Marker Felt","Comic Sans MS",cursive`;
     c.font = font(size); while (c.measureText(state.caption).width > G.cw * .84 && size > 14) { size -= 2; c.font = font(size); }
-    c.save(); c.translate(G.cw / 2, by + bh * .5); c.rotate(-.012); c.globalAlpha = .88; c.fillText(state.caption, 0, 0); c.restore();
+    c.save(); c.translate(G.cw / 2, by + bh * .5); c.rotate(-.012); c.globalAlpha = .88; if (bare) { c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 10; } c.fillText(state.caption, 0, 0); c.restore();
   }
   if (state.date) {
     const dt = state.dateVal ? new Date(state.dateVal + 'T12:00:00') : new Date(), s = `'${String(dt.getFullYear()).slice(2)} ${dt.getMonth() + 1} ${dt.getDate()}`;
