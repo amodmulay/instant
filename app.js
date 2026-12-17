@@ -8,8 +8,8 @@ const FORMATS = {
   mini:   { card: [54, 86],  photo: [46, 62], top: 5, side: 4 },
   square: { card: [72, 86],  photo: [62, 62], top: 5, side: 5 },
   wide:   { card: [108, 86], photo: [99, 62], top: 5, side: 4.5 },
-  igv:    { card: [54, 67.5], photo: [54, 67.5], top: 0, side: 0, bare: true },   // Instagram 4:5 portrait, 1080x1350, no border
-  igh:    { card: [54, 28.3], photo: [54, 28.3], top: 0, side: 0, bare: true },   // Instagram 1.91:1 landscape, 1080x566, no border
+  igv:    { card: [72, 98],  photo: [64, 80], top: 4, side: 4 },    // Instagram 4:5 portrait photo inside the instant frame
+  igh:    { card: [94, 61],  photo: [86, 45], top: 4, side: 4 },    // Instagram 1.91:1 landscape photo inside the instant frame
 };
 
 const PARAMS = [
