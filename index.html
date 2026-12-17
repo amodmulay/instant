@@ -89,6 +89,15 @@ footer a,footer span{pointer-events:auto}footer a{color:var(--mut)}
 #band .sp{margin:auto;pointer-events:auto;padding:8px 0 4px;background:linear-gradient(transparent,var(--bg) 28%)}
 #band .sp small{margin-bottom:6px}#band .cell{height:40px}a.cell{text-decoration:none;color:inherit}a.cell:hover{border-color:var(--mut)}
 body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasband #toast{bottom:calc(env(safe-area-inset-bottom) + 140px)}
+.mob{display:none;gap:8px;margin-top:12px;justify-content:center}
+@media(max-width:820px){
+ .stage{min-height:0;padding:14px;flex-direction:column}
+ #card{max-height:52vh;max-height:52dvh;touch-action:pan-y}#card.move{touch-action:none}
+ body.hasimg .mob{display:flex}.mob button{font-size:13px;padding:8px 12px}.mob button.on{border-color:var(--acc);color:var(--acc)}
+ main{padding:12px;gap:14px}
+ #band .sp small{display:none}#band .cell{height:32px;font-size:11px}#band .sp{background:linear-gradient(transparent,var(--bg) 18%);padding-top:14px}#band .grid{grid-template-columns:repeat(4,1fr);gap:6px}
+ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 100px)}body.hasband #toast{bottom:calc(env(safe-area-inset-bottom) + 112px)}
+}
 </style>
 </head>
 <body>
@@ -119,6 +128,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
       </details>
     </div>
     <canvas id="card"></canvas>
+    <div class="mob"><button id="movebtn">✥ Move / zoom photo</button><button id="gotoctl">Controls ↓</button></div>
   </section>
 
   <aside id="panel" hidden>

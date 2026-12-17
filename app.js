@@ -451,13 +451,18 @@ function sponsorGrid(box, links) {                   // returns the ids shown
 }
 let bandDone = false;
 function showBand() {
+  document.body.classList.add('hasimg');
   const band = $('#band'); if (!pickSponsors().length) return;
   if (!bandDone) { bandDone = true; const ids = sponsorGrid($('#bandgrid'), true); anon('band', { s: ids }); }
   band.hidden = false; document.body.classList.add('hasband');
 }
-$('#newphoto').addEventListener('click', () => { $('#band').hidden = true; document.body.classList.remove('hasband'); });
+$('#newphoto').addEventListener('click', () => { document.body.classList.remove('hasimg'); $('#band').hidden = true; document.body.classList.remove('hasband'); });
 // Anonymous aggregate counters: no ID, no cookie, nothing stored on the device. Country is derived server-side.
 function anon(t, extra) {
   const u = (window.APP_CONFIG || {}).analyticsUrl; if (!u) return;
   try { navigator.sendBeacon(u, new Blob([JSON.stringify({ t, v: window.APP_VERSION, pf: platform, sa: standalone, ...extra })], { type: 'text/plain' })); } catch {}
 }
+
+// mobile: page scrolls by default; 'Move / zoom photo' turns on drag + pinch on the photo
+$('#movebtn').addEventListener('click', () => { const on = card.classList.toggle('move'); $('#movebtn').classList.toggle('on', on); $('#movebtn').textContent = on ? '✓ Done moving' : '✥ Move / zoom photo'; });
+$('#gotoctl').addEventListener('click', () => { card.classList.remove('move'); $('#movebtn').classList.remove('on'); $('#movebtn').textContent = '✥ Move / zoom photo'; $('#panel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
