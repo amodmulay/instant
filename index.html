@@ -106,6 +106,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
  body.hasimg footer{position:static;flex:none;padding:2px 10px 6px;background:none}
  body.hasimg #toast{bottom:calc(env(safe-area-inset-bottom) + 90px)}
 }
+#busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,18,17,.7);border-radius:16px;z-index:3;font-size:14px;color:var(--mut)}#busy::before{content:'';width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;margin-right:10px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -139,6 +140,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
       </details>
     </div>
     <canvas id="card"></canvas>
+    <div id="busy" hidden>Developing…</div>
     <div class="mob"><button id="movebtn">✥ Move / zoom photo</button><button id="gotoctl">Controls ↓</button></div>
   </section>
 

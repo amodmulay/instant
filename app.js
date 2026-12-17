@@ -53,7 +53,7 @@ function syncUI() {
   document.querySelectorAll('#formats button').forEach((b) => b.classList.toggle('on', b.dataset.f === state.fmt));
 }
 sliders.addEventListener('input', (e) => { state.p[e.target.dataset.k] = +e.target.value; state.preset = ''; syncUI(); schedule(); });
-$('#presets').addEventListener('click', (e) => { const n = e.target.dataset.p; if (!n) return; state.preset = n; state.p = { ...PRESETS[n] }; syncUI(); schedule(); });
+$('#presets').addEventListener('click', (e) => { const n = e.target.dataset.p; if (!n) return; state.preset = n; syncUI(); tweenP(PRESETS[n]); });
 $('#formats').addEventListener('click', (e) => { const f = e.target.dataset.f; if (!f) return; state.fmt = f; state.px = state.py = .5; syncUI(); schedule(); });
 $('#zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; syncUI(); schedule(); });
 $('#caption').addEventListener('input', (e) => { state.caption = e.target.value; schedule(); });
@@ -63,7 +63,12 @@ $('#datestamp').addEventListener('change', (e) => { state.date = e.target.checke
 const MAX_BYTES = 80 * 1024 * 1024, MAX_PIXELS = 200e6;
 const decodeViaImg = (file) => new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => { URL.revokeObjectURL(u); rej(); }; i.src = u; });
 async function loadFile(file) {
-  if (!file || !consentOK()) return;
+  if (!file) return; const busy = $('#busy'); busy.hidden = false;
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));       // let the indicator paint before heavy work
+  try { await loadFileInner(file); } finally { busy.hidden = true; }
+}
+async function loadFileInner(file) {
+  if (!consentOK()) return;
   const isHeic = /hei[cf]/i.test(file.type + file.name);
   if (file.type && !file.type.startsWith('image/')) return msg('That file isn’t a photo. Please choose a JPG, PNG, WebP or HEIC image.');
   if (file.size > MAX_BYTES) return msg('This photo is too large (over 80 MB). Please choose a smaller one.');
@@ -135,7 +140,20 @@ card.addEventListener('wheel', (e) => { if (!state.img) return; e.preventDefault
 
 // ---------- rendering ----------
 let queued = false;
-function schedule() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; render(); }); }
+var draft = false, fullT, tw;
+function schedule() {                                    // quick half-res frame now, full quality once you pause
+  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draft = true; render(); }); }
+  clearTimeout(fullT); fullT = setTimeout(() => { draft = false; render(); }, 180);
+}
+let _nt; function noiseTile() { if (_nt) return _nt; const r = rng(1234); _nt = new Float32Array(512 * 512); for (let i = 0; i < _nt.length; i++) _nt[i] = (r() + r() + r()) / 3 - .5; return _nt; }
+function tweenP(target) {                                // ease slider values toward a preset
+  const from = { ...state.p }, t0 = performance.now(), D = 320; cancelAnimationFrame(tw);
+  const step = (now) => { const k = Math.min(1, (now - t0) / D), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    for (const key in target) state.p[key] = from[key] + (target[key] - from[key]) * e;
+    syncUI(); schedule(); if (k < 1) tw = requestAnimationFrame(step); };
+  tw = requestAnimationFrame(step);
+}
+const pulse = () => card.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
 function geom() {
   const f = FORMATS[state.fmt];
   return { cw: f.card[0] * PX, ch: f.card[1] * PX, pw: f.photo[0] * PX, ph: f.photo[1] * PX, ox: f.side * PX, oy: f.top * PX };
@@ -164,10 +182,10 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
 
 function renderPhoto() {
-  const { pw, ph } = geom(), P = state.p, im = state.img;
+  const g0 = geom(), Q = draft ? .5 : 1, pw = Math.round(g0.pw * Q), ph = Math.round(g0.ph * Q), P = state.p;   // draft = half-res preview while interacting
   photo.width = pw; photo.height = ph;
   const v = view(); pctx.imageSmoothingQuality = 'high';
-  pctx.save(); pctx.translate(pw / 2, ph / 2); pctx.rotate(v.t); pctx.scale(v.s, v.s); pctx.drawImage(v.r, -v.cx, -v.cy); pctx.restore();
+  pctx.save(); pctx.translate(pw / 2, ph / 2); pctx.rotate(v.t); pctx.scale(v.s * Q, v.s * Q); pctx.drawImage(v.r, -v.cx, -v.cy); pctx.restore();
 
   // 1) tone & colour grade
   const d = pctx.getImageData(0, 0, pw, ph), a = d.data;
@@ -216,10 +234,11 @@ function renderPhoto() {
 
   // 4) grain (deterministic so it doesn't shimmer while editing)
   if (P.grain > .01) {
-    const e = pctx.getImageData(0, 0, pw, ph), b = e.data, rnd = rng(1234), amp = P.grain * 34;
-    for (let i = 0; i < b.length; i += 4) {
-      const lum = (b[i] + b[i + 1] + b[i + 2]) / 765, n = ((rnd() + rnd() + rnd()) / 3 - .5) * amp * (1.1 - Math.abs(lum - .5));
+    const e = pctx.getImageData(0, 0, pw, ph), b = e.data, nt = noiseTile(), amp = P.grain * 34;
+    for (let i = 0, x = 0, y = 0; i < b.length; i += 4) {
+      const lum = (b[i] + b[i + 1] + b[i + 2]) / 765, n = nt[((((y / Q) | 0) & 511) << 9) | (((x / Q) | 0) & 511)] * amp * (1.1 - Math.abs(lum - .5));
       b[i] = clamp(b[i] + n); b[i + 1] = clamp(b[i + 1] + n); b[i + 2] = clamp(b[i + 2] + n * 1.05);
+      if (++x === pw) { x = 0; y++; }
     }
     pctx.putImageData(e, 0, 0);
   }
@@ -241,7 +260,7 @@ function render() {
   const eg = c.createLinearGradient(0, G.ch * .82, 0, G.ch); eg.addColorStop(0, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(120,100,70,.07)'); c.fillStyle = eg; c.fillRect(0, G.ch * .82, G.cw, G.ch * .18);
   // photo window with recessed edge
   c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8; c.shadowOffsetY = 1; c.fillStyle = '#222'; c.fillRect(G.ox - 1, G.oy - 1, G.pw + 2, G.ph + 2); c.restore();
-  c.drawImage(photo, G.ox, G.oy);
+  c.drawImage(photo, G.ox, G.oy, G.pw, G.ph);
   // inner border shading
   c.save(); c.beginPath(); c.rect(G.ox, G.oy, G.pw, G.ph); c.clip();
   c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 6; c.strokeRect(G.ox, G.oy, G.pw, G.ph);
@@ -272,7 +291,7 @@ function develop() { card.classList.remove('develop'); void card.offsetWidth; ca
 $('#redevelop').addEventListener('click', develop);
 
 // ---------- export ----------
-const toBlob = () => new Promise((r) => card.toBlob(r, 'image/png'));
+const toBlob = () => { clearTimeout(fullT); draft = false; render(); return new Promise((r) => card.toBlob(r, 'image/png')); };   // exports are always full quality
 $('#save').addEventListener('click', async () => {
   const b = await toBlob(), a = document.createElement('a');
   a.href = URL.createObjectURL(b); a.download = `instant-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -507,3 +526,6 @@ $('#restorebtn').addEventListener('click', async () => {
   $('#restore').hidden = true;
 });
 $('#restoredel').addEventListener('click', () => { idb.del('photo', 'settings').catch(() => {}); saved = null; $('#restore').hidden = true; });
+
+$('#formats').addEventListener('click', (e) => e.target.dataset.f && pulse());
+['rotl', 'rotr'].forEach((i) => $('#' + i).addEventListener('click', pulse));
