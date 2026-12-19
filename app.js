@@ -34,6 +34,16 @@ const PRESETS = {
 
 PRESETS.Lomo = { exposure: .05, contrast: .45, saturation: .45, warmth: .15, fade: .12, glow: .2, grain: .5, vignette: .95, cross: .7 };   // saturated, hard contrast, dark corners, colour-shifted
 Object.values(PRESETS).forEach((p) => { p.cross = p.cross || 0; });
+// Film-camera presets: a look plus its typical retro effects. Generic names on purpose (no camera or film trademarks).
+const CAMERAS = {
+  'Disposable':  { p: { exposure: .18, contrast: .22, saturation: .18, warmth: .22, fade: .18, glow: .28, grain: .55, vignette: .7 }, fx: { leak: .25, burn: 0, dust: .1 } },
+  '35mm Warm':   { p: { exposure: .06, contrast: .14, saturation: .16, warmth: .42, fade: .14, glow: .15, grain: .32, vignette: .25 }, fx: { leak: 0, burn: 0, dust: 0 } },
+  '70s Vintage': { p: { exposure: .05, contrast: -.08, saturation: -.2, warmth: .6, fade: .55, glow: .25, grain: .5, vignette: .5 }, fx: { leak: .2, burn: 0, dust: .25 } },
+  'Cine Night':  { p: { exposure: -.04, contrast: .18, saturation: .05, warmth: -.4, fade: .2, glow: .65, grain: .6, vignette: .45, cross: .25 }, fx: { leak: 0, burn: 0, dust: 0 } },
+  'Toy Camera':  { p: { exposure: .05, contrast: .35, saturation: .35, warmth: .1, fade: .1, glow: .35, grain: .4, vignette: 1, cross: .35 }, fx: { leak: .55, burn: .2, dust: 0 } },
+  'Noir 400':    { p: { exposure: 0, contrast: .5, saturation: -1, warmth: .05, fade: .08, glow: .12, grain: .75, vignette: .6 }, fx: { leak: 0, burn: 0, dust: .15 } },
+};
+Object.entries(CAMERAS).forEach(([n, cam]) => { PRESETS[n] = { cross: 0, ...cam.p }; });
 const state = { frame: true, fx: { leak: 0, burn: 0, dust: 0 }, img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, gpu: (() => { try { return localStorage.getItem('instant.gpu') !== '0'; } catch { return true; } })(), caption: '', date: false, dateVal: '' };
 const card = $('#card'), cctx = card.getContext('2d');
 const photo = document.createElement('canvas'), pctx = photo.getContext('2d', { willReadFrequently: true });
@@ -55,7 +65,7 @@ FX.forEach(([k, label]) => {
 $('#fx').addEventListener('input', (e) => { state.fx[e.target.dataset.k] = +e.target.value; syncUI(); schedule(); });
 $('#frame').addEventListener('change', (e) => { state.frame = e.target.checked; schedule(); pulse(); });
 Object.keys(PRESETS).forEach((n) => {
-  const b = document.createElement('button'); b.textContent = n; b.dataset.p = n; $('#presets').append(b);
+  const b = document.createElement('button'); b.textContent = n; b.dataset.p = n; $(CAMERAS[n] ? '#cameras' : '#presets').append(b);
 });
 
 function syncUI() {
@@ -64,11 +74,15 @@ function syncUI() {
   $('#frame').checked = state.frame;
   $('#angle').value = state.angle; $('#angle').nextElementSibling.textContent = state.angle.toFixed(1) + '°';
   $('#zoom').value = state.zoom; $('#zoom').nextElementSibling.textContent = state.zoom.toFixed(1) + '×';
-  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === state.preset));
+  document.querySelectorAll('button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === state.preset));
   document.querySelectorAll('#formats button').forEach((b) => b.classList.toggle('on', b.dataset.f === state.fmt));
 }
 sliders.addEventListener('input', (e) => { state.p[e.target.dataset.k] = +e.target.value; state.preset = ''; syncUI(); schedule(); });
-$('#presets').addEventListener('click', (e) => { const n = e.target.dataset.p; if (!n) return; state.preset = n; syncUI(); tweenP(PRESETS[n]); });
+const pickLook = (e) => { const n = e.target.dataset.p; if (!n) return;
+  // a camera brings its own effects; leaving a camera for a plain look takes them off again (hand-set effects are kept)
+  if (CAMERAS[n]) state.fx = { ...CAMERAS[n].fx }; else if (CAMERAS[state.preset]) state.fx = { leak: 0, burn: 0, dust: 0 };
+  state.preset = n; syncUI(); tweenP(PRESETS[n]); };
+$('#presets').addEventListener('click', pickLook); $('#cameras').addEventListener('click', pickLook);
 $('#formats').addEventListener('click', (e) => { const f = e.target.dataset.f; if (!f) return; state.fmt = f; state.px = state.py = .5; syncUI(); schedule(); });
 $('#zoom').addEventListener('input', (e) => { state.zoom = +e.target.value; syncUI(); schedule(); });
 $('#caption').addEventListener('input', (e) => { state.caption = e.target.value; schedule(); });
@@ -492,7 +506,7 @@ function track(name, props) {
 }
 const once = new Set(); const trackOnce = (n, p) => { if (!once.has(n)) { once.add(n); track(n, p); } };
 sliders.addEventListener('input', (e) => trackOnce('adjust_' + e.target.dataset.k));
-$('#presets').addEventListener('click', (e) => e.target.dataset.p && track('preset', { n: e.target.dataset.p }));
+['#presets', '#cameras'].forEach((s) => $(s).addEventListener('click', (e) => e.target.dataset.p && track('preset', { n: e.target.dataset.p })));
 $('#formats').addEventListener('click', (e) => e.target.dataset.f && track('format', { n: e.target.dataset.f }));
 $('#caption').addEventListener('input', () => trackOnce('caption')); $('#datestamp').addEventListener('change', () => track('datestamp'));
 ['rotl', 'rotr'].forEach((i) => $('#' + i).addEventListener('click', () => track('rotate')));
