@@ -107,6 +107,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
  body.hasimg #toast{bottom:calc(env(safe-area-inset-bottom) + 90px)}
 }
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,18,17,.7);border-radius:16px;z-index:3;font-size:14px;color:var(--mut)}#busy::before{content:'';width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;margin-right:10px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#gpubtn{white-space:nowrap}
 #gpubtn.on{border-color:var(--acc);color:var(--acc)}
 #formats{grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
 </style>
@@ -162,6 +163,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
         <button data-f="igv">IG Vertical</button>
         <button data-f="igh">IG Horizontal</button>
       </div>
+      <label class="chk"><input type="checkbox" id="frame" checked> <span>Instant-print frame</span></label>
       <p class="hint">Drag the photo to reframe · scroll or use Zoom.</p>
       <label class="sl">Zoom<input type="range" id="zoom" min="1" max="4" step="0.01" value="1"><output></output></label>
     </div>
@@ -170,6 +172,10 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
       <div class="presets" id="presets"></div>
       <div id="sliders"></div>
       <label class="chk"><input type="checkbox" id="gpu"> <span id="gpulabel">Use GPU acceleration (faster)</span></label>
+    </div>
+    <div class="box">
+      <h3>Retro effects</h3>
+      <div id="fx"></div>
     </div>
     <div class="box">
       <h3>Caption</h3>

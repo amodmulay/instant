@@ -34,7 +34,7 @@ const PRESETS = {
 
 PRESETS.Lomo = { exposure: .05, contrast: .45, saturation: .45, warmth: .15, fade: .12, glow: .2, grain: .5, vignette: .95, cross: .7 };   // saturated, hard contrast, dark corners, colour-shifted
 Object.values(PRESETS).forEach((p) => { p.cross = p.cross || 0; });
-const state = { img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, gpu: (() => { try { return localStorage.getItem('instant.gpu') !== '0'; } catch { return true; } })(), caption: '', date: false, dateVal: '' };
+const state = { frame: true, fx: { leak: 0, burn: 0, dust: 0 }, img: null, fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, gpu: (() => { try { return localStorage.getItem('instant.gpu') !== '0'; } catch { return true; } })(), caption: '', date: false, dateVal: '' };
 const card = $('#card'), cctx = card.getContext('2d');
 const photo = document.createElement('canvas'), pctx = photo.getContext('2d', { willReadFrequently: true });
 const small = document.createElement('canvas'), sctx = small.getContext('2d');
@@ -46,12 +46,22 @@ PARAMS.forEach(([k, label, min, max, step]) => {
   l.innerHTML = `${label}<input type="range" min="${min}" max="${max}" step="${step}" data-k="${k}"><output></output>`;
   sliders.append(l);
 });
+const FX = [['leak', 'Light leak'], ['burn', 'Film burn'], ['dust', 'Dust & scratches']];
+FX.forEach(([k, label]) => {
+  const l = document.createElement('label'); l.className = 'sl';
+  l.innerHTML = `${label}<input type="range" min="0" max="1" step="0.01" data-k="${k}"><output></output>`;
+  $('#fx').append(l);
+});
+$('#fx').addEventListener('input', (e) => { state.fx[e.target.dataset.k] = +e.target.value; syncUI(); schedule(); });
+$('#frame').addEventListener('change', (e) => { state.frame = e.target.checked; schedule(); pulse(); });
 Object.keys(PRESETS).forEach((n) => {
   const b = document.createElement('button'); b.textContent = n; b.dataset.p = n; $('#presets').append(b);
 });
 
 function syncUI() {
   sliders.querySelectorAll('input').forEach((i) => { i.value = state.p[i.dataset.k]; i.nextElementSibling.textContent = Math.round(state.p[i.dataset.k] * 100); });
+  $('#fx').querySelectorAll('input').forEach((i) => { i.value = state.fx[i.dataset.k]; i.nextElementSibling.textContent = Math.round(state.fx[i.dataset.k] * 100); });
+  $('#frame').checked = state.frame;
   $('#angle').value = state.angle; $('#angle').nextElementSibling.textContent = state.angle.toFixed(1) + '°';
   $('#zoom').value = state.zoom; $('#zoom').nextElementSibling.textContent = state.zoom.toFixed(1) + '×';
   document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === state.preset));
@@ -164,7 +174,8 @@ function tweenP(target) {                                // ease slider values t
 const pulse = () => card.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
 function geom() {
   const f = FORMATS[state.fmt];
-  const R = Math.round; return { cw: R(f.card[0] * PX), ch: R(f.card[1] * PX), pw: R(f.photo[0] * PX), ph: R(f.photo[1] * PX), ox: R(f.side * PX), oy: R(f.top * PX) };
+  const R = Math.round, pw = R(f.photo[0] * PX), ph = R(f.photo[1] * PX);
+  return state.frame ? { cw: R(f.card[0] * PX), ch: R(f.card[1] * PX), pw, ph, ox: R(f.side * PX), oy: R(f.top * PX) } : { cw: pw, ch: ph, pw, ph, ox: 0, oy: 0 };   // frame off: the photo only
 }
 let rsrc = null;
 function rotSrc() {                       // source after 90° rotations
@@ -258,6 +269,27 @@ function renderPhoto() {
   }
 }
 
+// Optional retro overlays, drawn over the photo (same on GPU and CPU). Seeded, so they stay put while editing and in the export.
+function retroFx(c, G) {
+  const { leak, burn, dust } = state.fx, { ox: x, oy: y, pw: w, ph: h } = G, m = Math.max(w, h);
+  if (!leak && !burn && !dust) return;
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.globalCompositeOperation = 'screen';
+  const blob = (cx, cy, r, rgb, al) => { const g = c.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(${rgb},${al})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x, y, w, h); };
+  if (leak) { blob(x, y + h * .28, m * .65, '255,80,30', leak * .85); blob(x + w * .08, y, m * .5, '255,190,60', leak * .7); blob(x + w, y + h * .85, m * .4, '255,40,110', leak * .5); }
+  if (burn) {
+    const g = c.createLinearGradient(x + w, y, x + w * .55, y); g.addColorStop(0, `rgba(255,245,205,${burn})`); g.addColorStop(.25, `rgba(255,140,30,${burn * .85})`); g.addColorStop(.6, `rgba(200,30,0,${burn * .45})`); g.addColorStop(1, 'rgba(160,0,0,0)');
+    c.fillStyle = g; c.fillRect(x, y, w, h);
+  }
+  if (dust) {
+    const r = rng(7); c.globalCompositeOperation = 'source-over';
+    for (let i = 0, n = Math.round(dust * 260); i < n; i++) { c.fillStyle = r() > .3 ? `rgba(255,250,235,${.35 + r() * .5})` : `rgba(15,10,5,${.3 + r() * .45})`; c.beginPath(); c.arc(x + r() * w, y + r() * h, m * (.0006 + r() ** 3 * .0036), 0, 7); c.fill(); }
+    c.lineCap = 'round';
+    for (let i = 0, n = Math.round(dust * 14); i < n; i++) { const sx = x + r() * w, sy = y + r() * h, len = h * (.08 + r() * .4);
+      c.strokeStyle = `rgba(255,250,235,${.2 + r() * .4})`; c.lineWidth = m * (.0006 + r() * .0012); c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + (r() - .5) * w * .05, sy + len / 2, sx + (r() - .5) * w * .03, sy + len); c.stroke(); }
+  }
+  c.restore();
+}
+
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 
 function render() {
@@ -266,7 +298,7 @@ function render() {
   card.width = G.cw; card.height = G.ch; const c = cctx;
   c.clearRect(0, 0, G.cw, G.ch);
   // paper
-  const bare = !!FORMATS[state.fmt].bare;                // Instagram formats: photo only, no paper border
+  const bare = !state.frame;                             // frame off: no paper border
   c.save(); if (!bare) { rr(c, 0, 0, G.cw, G.ch, 26); c.clip(); }
   if (!bare) {
   const pg = c.createLinearGradient(0, 0, G.cw, G.ch); pg.addColorStop(0, '#fbf8f0'); pg.addColorStop(1, '#f1ece0');
@@ -278,6 +310,7 @@ function render() {
   c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8; c.shadowOffsetY = 1; c.fillStyle = '#222'; c.fillRect(G.ox - 1, G.oy - 1, G.pw + 2, G.ph + 2); c.restore();
   }
   c.drawImage(photoSrc, G.ox, G.oy, G.pw, G.ph);
+  retroFx(c, G);
   // inner border shading
   c.save(); c.beginPath(); c.rect(G.ox, G.oy, G.pw, G.ph); c.clip();
   if (!bare) { c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 6; c.strokeRect(G.ox, G.oy, G.pw, G.ph); }
@@ -513,7 +546,7 @@ const idb = {
   set(k, v) { return this.tx('readwrite', (s) => s.put(v, k)); },
   del(...ks) { return this.tx('readwrite', (s) => { ks.forEach((k) => s.delete(k)); }); },
 };
-const snap = () => ({ fmt: state.fmt, preset: state.preset, p: { ...state.p }, zoom: state.zoom, px: state.px, py: state.py, rot: state.rot, angle: state.angle, caption: state.caption, date: state.date, dateVal: state.dateVal, t: Date.now() });
+const snap = () => ({ fmt: state.fmt, preset: state.preset, p: { ...state.p }, zoom: state.zoom, px: state.px, py: state.py, rot: state.rot, angle: state.angle, caption: state.caption, date: state.date, dateVal: state.dateVal, frame: state.frame, fx: { ...state.fx }, t: Date.now() });
 let dirty = false, saveT;
 async function persistPhoto(file) {
   if (!consentOK() || !state.img) return;
@@ -539,7 +572,7 @@ $('#restorebtn').addEventListener('click', async () => {
   if (!saved) return; let bmp;
   try { bmp = await createImageBitmap(saved.b, { imageOrientation: 'from-image' }); } catch { try { bmp = await decodeViaImg(saved.b); } catch { return msg('We couldn’t restore your last photo.'); } }
   setImage(bmp); const s = saved.s;
-  if (s) { Object.assign(state, { fmt: s.fmt, preset: s.preset, p: { ...PRESETS.Classic, ...s.p }, zoom: s.zoom, px: s.px, py: s.py, rot: s.rot, angle: s.angle, caption: s.caption || '', date: !!s.date, dateVal: s.dateVal || '' });
+  if (s) { Object.assign(state, { fmt: s.fmt, preset: s.preset, p: { ...PRESETS.Classic, ...s.p }, zoom: s.zoom, px: s.px, py: s.py, rot: s.rot, angle: s.angle, caption: s.caption || '', date: !!s.date, dateVal: s.dateVal || '', frame: s.frame !== false, fx: { leak: 0, burn: 0, dust: 0, ...s.fx } });
     $('#caption').value = state.caption; syncDate(); syncUI(); render(); }
   $('#restore').hidden = true;
 });
@@ -663,7 +696,7 @@ syncGpu();
 function fileName() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `Instant_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; }
 function resetAll() {                                    // defaults for a new photo (GPU choice and consent are kept)
   cancelAnimationFrame(tw);
-  Object.assign(state, { fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '' });
+  Object.assign(state, { fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '', frame: true, fx: { leak: 0, burn: 0, dust: 0 } });
   $('#caption').value = ''; syncDate(); syncUI(); $('#panel').scrollTop = 0;
 }
 
