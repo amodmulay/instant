@@ -1,9 +1,10 @@
-# Instant
+# Kiesel Instant
 
 Turn any photo into an instant-film style print. A static PWA: photos are processed in the browser and never uploaded.
 
 ## Layout
 - `index.html`, `app.js`, `sw.js`, `manifest.webmanifest`, icons: the app
+- Opening screen: `#splash` in `index.html`, with Kiesel from the [kiesel-mascot](https://github.com/amodmulay/kiesel-mascot) skill. Shows on every load until Start.
 - `version.js`: bump on every release (drives footer + offline cache)
 - `sponsors.js`: sponsor ids/names/logos (splash + editor band); `config.js`: analytics endpoint, operator/contact
 - `api/`: Vercel functions (`e` events, `c` counted sponsor click, `r` report data); `report.html`: report page

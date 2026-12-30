@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Instant — instant-film photo maker</title>
+<title>Kiesel Instant — instant-film photo maker</title>
 <meta name="theme-color" content="#1a1816">
 <meta name="description" content="Turn any photo into an instant-film print. Runs entirely in your browser — nothing is uploaded.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; manifest-src 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Instant"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kiesel Instant"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="format-detection" content="telephone=no">
 <style>
 :root{--bg:#1a1816;--panel:#242120;--line:#3a3532;--tx:#f1ece4;--mut:#a39a8f;--acc:#f0a35a}
 *{box-sizing:border-box}
@@ -56,21 +56,28 @@ input[type=text],input[type=date]{width:100%;background:#171513;color:var(--tx);
 .actions .wide{grid-column:1/-1}
 .hint{font-size:12px;color:var(--mut);margin:8px 0 0}
 [hidden]{display:none!important}
-#splash{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 35%,#2e2925,#141211);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;transition:opacity .6s}
-#splash.top{flex-direction:column-reverse}
-#splash.out{opacity:0;pointer-events:none}
-#splash h1{font-size:clamp(56px,13vw,140px);margin:0;font-weight:700;letter-spacing:-.04em;background:linear-gradient(180deg,#fff,#cdbfae);-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise 1s ease-out}
-#splash .sub{font-size:clamp(14px,2.2vw,20px);color:var(--mut);max-width:640px;margin:14px 0 0;line-height:1.6;animation:rise 1.4s ease-out}
-#splash .sub b{color:var(--tx);font-weight:500}
-#splash .nudge{margin-top:22px;font-size:13px;color:var(--acc)}
-#splash .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+/* The opening screen: Kiesel, the mascot shared by the app family. Shapes, colours and motion come from github.com/amodmulay/kiesel-mascot; keep them as they are. */
+#splash{color-scheme:light;position:fixed;inset:0;z-index:50;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));overflow-y:auto;color:#1c1c1a;background:#edebe6;outline:none}
+#splash[open]{display:flex;flex-direction:column;align-items:center}
+#splash.top .sp{order:-1}
+.splash-body{flex:none;display:flex;flex-direction:column;align-items:center;gap:32px;margin:auto 0}
+#splashtext{max-width:384px;margin:0;padding:16px 24px;border-radius:24px;font-size:18px;text-align:center;text-wrap:balance;color:inherit;background:#fff}
+.splash-kiesel{flex:none;display:flex;flex-direction:column;align-items:center;margin-top:40px}
+.splash-kiesel svg{width:176px;transform-origin:bottom}
+.splash-kiesel span{width:112px;height:8px;border-radius:999px;background:rgba(0,0,0,.15)}
+#splashgo{flex:none;min-height:44px;padding:0 32px;border:0;border-radius:4px;font-size:14px;font-weight:700;color:#fff;background:#1c1c1a}
+#splashgo:focus-visible{outline:2px solid #1c1c1a;outline-offset:3px}
+#splashname{flex:none;margin:16px 0 0;font-size:30px;font-weight:700;letter-spacing:-.025em;color:inherit}
+#splash .sp{flex:none}#splash .sp small{text-align:center;color:#66625b}#splash .sp .cell{border-color:#cfcbc2;color:#5c5851}
+@media(max-height:35rem){.splash-body{flex-direction:row}}
+@media(prefers-reduced-motion:no-preference){.splash-kiesel svg{animation:kiesel-bounce 1.1s infinite}.splash-kiesel span{animation:kiesel-shadow 1.1s infinite}}
+@keyframes kiesel-bounce{0%,100%{transform:scale(1.08,.9);animation-timing-function:cubic-bezier(.2,.7,.4,1)}12%{transform:scale(.97,1.04);animation-timing-function:cubic-bezier(.2,.7,.4,1)}50%{transform:translateY(-3.5rem);animation-timing-function:cubic-bezier(.6,0,.8,.3)}}
+@keyframes kiesel-shadow{0%,100%{transform:scaleX(1.05);animation-timing-function:ease-out}50%{transform:scaleX(.6);opacity:.5;animation-timing-function:ease-in}}
 .sp{width:100%;max-width:640px;padding:10px 0}
 .sp small{display:block;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#6f675e;margin-bottom:10px}
 .sp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
 .sp .cell{height:48px;border:1px solid #2f2a27;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#8d857b;font-size:13px;padding:6px}
 .sp .cell img{max-height:100%;max-width:100%;object-fit:contain;opacity:.85}
-#splash .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);width:0}
-@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .install{margin-top:22px;text-align:left;max-width:420px;width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#1d1a19}
 .install summary{cursor:pointer;color:var(--acc);font-weight:600}
 .heart{color:#ff5a7a;display:inline-block;animation:beat 1.6s infinite}@keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}}
@@ -115,7 +122,7 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
 <body>
 <header>
   <svg width="26" height="26" viewBox="0 0 512 512" fill="none" stroke="#EDEBE6" stroke-linecap="round" stroke-linejoin="round"><rect x="106" y="70" width="300" height="372" rx="12" stroke-width="30"/><rect x="150" y="114" width="212" height="190" rx="5" stroke-width="26"/><path d="M182 282l50-60 32 38 32-30 36 52M204 376h104" stroke-width="26"/></svg>
-  <h1>Instant</h1>
+  <h1>Kiesel Instant</h1>
   <button id="aboutbtn" style="margin-left:auto;padding:4px 10px;font-size:12px">About</button><button id="gpubtn" aria-pressed="true" style="margin-left:8px;padding:4px 10px;font-size:12px" title="Turn GPU acceleration on or off">⚡ GPU: On</button><span class="tag" style="margin-left:12px"><span class="dot"></span>Your photos never leave your device</span>
 </header>
 <main>
@@ -132,11 +139,11 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
         <button id="sample">Try a sample</button>
       </div>
       <details class="install" id="installcard" open>
-        <summary><span class="heart">♥</span> Install Instant on your device</summary>
+        <summary><span class="heart">♥</span> Install Kiesel Instant on your device</summary>
         <ul>
           <li data-d="ios"><b>iPhone / iPad (Safari):</b> tap Share, then “Add to Home Screen”.</li>
           <li data-d="android"><b>Android (Chrome):</b> tap ⋮ menu, then “Install app”.</li>
-          <li data-d="desktop"><b>Windows / Linux / Mac (Chrome, Edge):</b> click the install icon in the address bar, or menu → “Install Instant”.</li>
+          <li data-d="desktop"><b>Windows / Linux / Mac (Chrome, Edge):</b> click the install icon in the address bar, or menu → “Install Kiesel Instant”.</li>
           <li data-d="mac"><b>Mac (Safari):</b> File → “Add to Dock”.</li>
         </ul>
         <button id="install2" class="primary" hidden style="margin-top:10px">♥ Install now</button>
@@ -195,15 +202,15 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
   </aside>
 </main>
 <div id="band" hidden><div class="sp" id="bandgrid"></div></div>
-<footer><span>Instant v<span id="ver"></span></span> · Works best on recent phones · <a href="#" id="privlink">Privacy &amp; Terms</a></footer>
+<footer><span>Kiesel Instant v<span id="ver"></span></span> · Works best on recent phones · <a href="#" id="privlink">Privacy &amp; Terms</a></footer>
 <div id="toast" role="alert" hidden><span id="tmsg"></span><button id="tact" hidden></button><button id="tx" aria-label="Dismiss">✕</button></div>
-<dialog id="legal"><h2>Welcome to Instant</h2>
+<dialog id="legal"><h2>Welcome to Kiesel Instant</h2>
 <p class="hint" id="legalintro">Please review and accept to continue.</p>
 <div class="scroll">
 <h4>Terms of use</h4>
-<ul><li>Instant is free and provided “as is”, without warranties of any kind. To the extent the law allows, we are not liable for any loss or damage from using it.</li>
+<ul><li>Kiesel Instant is free and provided “as is”, without warranties of any kind. To the extent the law allows, we are not liable for any loss or damage from using it.</li>
 <li>You are responsible for the photos you use. Only use photos you own or have permission to edit, and nothing unlawful.</li>
-<li>Instant is independent and not affiliated with FUJIFILM. INSTAX and Fujifilm are trademarks of their owners.</li>
+<li>Kiesel Instant is independent and not affiliated with FUJIFILM. INSTAX and Fujifilm are trademarks of their owners.</li>
 <li>We may change or stop the app, or update these terms. We will ask you to accept again if the terms change materially.</li></ul>
 <h4>Privacy</h4>
 <ul><li><b>Your photos never leave your device.</b> They are processed in your browser and are never uploaded or stored by us.</li>
@@ -215,32 +222,35 @@ body.hasband{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}body.hasba
 <p id="legalwho"></p>
 </div>
 <div class="acts"><button class="primary" id="lall">Accept all (terms + anonymous stats)</button><button id="less">Accept terms only (no stats)</button><button id="ldec">Decline</button><button id="lclose" hidden>Close</button></div>
-<p class="hint" id="decmsg" hidden>You need to accept the terms to use Instant. You can review them again any time.</p></dialog>
+<p class="hint" id="decmsg" hidden>You need to accept the terms to use Kiesel Instant. You can review them again any time.</p></dialog>
 <dialog id="cropdlg" style="max-width:660px"><h2>Crop</h2><p class="hint">Drag to move · drag a corner to resize. The shape follows the film format.</p>
 <canvas id="cropc" style="max-width:100%;touch-action:none;background:#111;border-radius:8px;display:block;margin:12px auto"></canvas>
 <p style="text-align:right"><button id="cropx">Cancel</button> <button class="primary" id="cropok">Apply</button></p></dialog>
-<dialog id="about"><h2>About Instant</h2>
-<p>Instant turns your photos into instant-film style prints. Your photos are processed only on your device and are never uploaded.</p>
+<dialog id="about"><h2>About Kiesel Instant</h2>
+<p>Kiesel Instant turns your photos into instant-film style prints. Your photos are processed only on your device and are never uploaded.</p>
 <h4>Open-source &amp; third-party code</h4>
 <p>This app contains <b>no third-party libraries, frameworks, fonts, images or tracking code</b>. All code, the icon and the sample image were written for this app. Nothing is loaded from third-party servers. Optional anonymous usage statistics are described in Privacy &amp; Terms.</p>
 <h4>Built with standard web technology</h4>
 <ul><li>HTML5 Canvas, Service Worker, Web App Manifest and File APIs (open web standards built into your browser)</li>
 <li>Your device's own system fonts are used for text and captions; no fonts are bundled</li></ul>
 <h4>Trademarks</h4>
-<p>Instant is an independent project. It is not affiliated with, endorsed by or sponsored by FUJIFILM Corporation. INSTAX and Fujifilm are trademarks of their respective owners and are mentioned only to describe the style of film this app imitates.</p>
+<p>Kiesel Instant is an independent project. It is not affiliated with, endorsed by or sponsored by FUJIFILM Corporation. INSTAX and Fujifilm are trademarks of their respective owners and are mentioned only to describe the style of film this app imitates.</p>
 <h4>Sponsors</h4>
 <p>Sponsor names and logos shown at launch belong to their respective owners and are shown with their permission.</p>
 <p style="margin-top:14px"><button class="primary" onclick="this.closest('dialog').close()">Close</button></p></dialog>
 <script>document.getElementById('aboutbtn').onclick=()=>document.getElementById('about').showModal()</script>
-<div id="splash" role="dialog" aria-label="Welcome">
-  <div class="center">
-    <h1>Instant</h1>
-    <p class="sub"><b>Any photo, instant-film perfect.</b><br>Mini, Square, Wide and Instagram formats · seven film looks · six film cameras · fine-tune glow, grain and fade · handwritten captions and date stamps · reframe with drag and zoom · save or share as PNG · works offline · your photos never leave your device.</p>
-    <div class="nudge" id="splashnudge" hidden>♥ Install this app for the best experience.</div>
+<dialog id="splash" open tabindex="-1" aria-labelledby="splashname" aria-describedby="splashtext">
+  <div class="splash-body">
+    <p id="splashtext">Hi, I'm Kiesel! Give me any photo and I'll turn it into an instant-film print, without it ever leaving this device.</p>
+    <div class="splash-kiesel">
+      <svg aria-hidden="true" data-kiesel="happy" viewBox="0 0 124 100"><path d="M16 64 C8 40 30 16 62 15 C94 14 114 36 110 60 C106 82 86 92 58 90 C30 88 22 80 16 64 Z" fill="#1C1C1A"/><path d="M44 52 Q50 44 56 52 M68 52 Q74 44 80 52" fill="none" stroke="#edebe6" stroke-width="3.5" stroke-linecap="round"/><path d="M52 62 Q62 73 72 62" fill="none" stroke="#edebe6" stroke-width="3.5" stroke-linecap="round"/></svg>
+      <span aria-hidden="true"></span>
+    </div>
+    <button id="splashgo" type="button">Start</button>
   </div>
+  <p id="splashname">Kiesel Instant</p>
   <div class="sp" id="sp"></div>
-  <div class="bar" id="bar"></div>
-</div>
+</dialog>
 <script src="version.js"></script><script src="config.js"></script><script src="sponsors.js"></script>
 <script src="app.js"></script>
 </body>
