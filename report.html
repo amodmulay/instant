@@ -1,10 +1,10 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Instant — Sponsor reach report</title>
+<title>Kiesel Instant — Sponsor reach report</title>
 <style>body{font:15px/1.45 system-ui,sans-serif;background:#1a1816;color:#f1ece4;margin:0;padding:24px;max-width:960px;margin:auto}h1{font-size:20px}h2{margin:28px 0 8px;font-size:17px}
 .k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.c{background:#242120;border:1px solid #3a3532;border-radius:12px;padding:12px}.c b{display:block;font-size:24px}.c span{color:#a39a8f;font-size:12px}
 table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}td,th{text-align:left;padding:5px 8px;border-bottom:1px solid #3a3532}th{color:#a39a8f;font-weight:500}.note{color:#a39a8f;font-size:12px}input{background:#171513;color:#f1ece4;border:1px solid #3a3532;border-radius:8px;padding:6px}</style></head><body>
 <h1>Sponsor reach report</h1><p class="note" id="range"></p><div id="out">Loading…</div>
-<p class="note">Counts are aggregate and anonymous. “Unique” is unique visitors per day, summed over the period (the same person on two days counts twice). Viewed = logo on screen at least 2 s. Skipped = visitor tapped past the splash screen (the logo was still shown).</p>
+<p class="note">Counts are aggregate and anonymous. “Unique” is unique visitors per day, summed over the period (the same person on two days counts twice). Viewed = logo on screen at least 2 s. Skipped = visitor pressed Start, or left, within the first 4 seconds (the logo was still shown).</p>
 <script>
 const tok = decodeURIComponent(location.hash.slice(1)), q = new URLSearchParams(location.search);
 const n = (v) => Number(v || 0).toLocaleString(), pct = (a, b) => (b ? Math.round(a / b * 100) + '%' : '–');

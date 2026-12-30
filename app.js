@@ -134,7 +134,7 @@ const stage = $('#stage');
 ['dragenter', 'dragover'].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((t) => stage.addEventListener(t, (e) => { e.preventDefault(); stage.classList.remove('over'); }));
 stage.addEventListener('drop', (e) => loadFile(e.dataTransfer.files[0]));
-window.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])][0]; if (f) loadFile(f); });
+window.addEventListener('paste', (e) => { if ($('#splash').open) return; const f = [...(e.clipboardData?.files || [])][0]; if (f) loadFile(f); });
 
 $('#sample').addEventListener('click', () => {
   const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; const x = c.getContext('2d');
@@ -378,7 +378,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {       // a newer version has taken over
     if (!had) { had = true; return; } if (reloading) return;
     if (!state.img) { reloading = true; location.reload(); }               // nothing to lose: update silently
-    else msg('A new version of Instant is ready.', 'info', { label: 'Update', fn: () => location.reload() });
+    else msg('A new version of Kiesel Instant is ready.', 'info', { label: 'Update', fn: () => location.reload() });
   });
   navigator.serviceWorker.register('sw.js').then((reg) => {
     setTimeout(() => reg.update().catch(() => {}), 1500);                   // check ~1.5 s after launch
@@ -397,17 +397,20 @@ syncUI();
   const android = /Android/.test(ua), mac = !ios && /Mac/.test(ua) && /^((?!chrome|android|crios|edg).)*safari/i.test(ua);
   const me = ios ? 'ios' : android ? 'android' : mac ? 'mac' : 'desktop';
   document.querySelectorAll('#installcard li').forEach((l) => l.classList.toggle('me', l.dataset.d === me));
-  if (installed) $('#installcard').hidden = true; else $('#splashnudge').hidden = false;
+  if (installed) $('#installcard').hidden = true;
   $('#install2').addEventListener('click', () => $('#install').click());
   window.addEventListener('beforeinstallprompt', () => { $('#install2').hidden = false; });
   window.addEventListener('appinstalled', () => { $('#installcard').hidden = true; });
+  // Sponsor counting only: the screen itself stays until Start. Leaving sooner than this counts as "skipped".
   const ms = Math.max(2, cfg.seconds || 4) * 1000;
-  const bar = $('#bar'); bar.style.transition = `width ${ms}ms linear`; requestAnimationFrame(() => requestAnimationFrame(() => (bar.style.width = '100%')));
-  const close = () => { sp.classList.add('out'); setTimeout(() => { sp.remove(); legalIfNeeded(); }, 700); };
-  const t0 = performance.now(); let sent = false;
+  const t0 = performance.now(); let sent = false, started = false;
   const report = (skipped) => { if (sent || !shown.length) return; sent = true; anon('splash', { s: shown, ms: Math.round(performance.now() - t0), sk: skipped }); };
-  const t = setTimeout(() => { report(false); close(); }, ms);
-  sp.addEventListener('click', () => { clearTimeout(t); report(true); close(); });
+  const t = setTimeout(() => report(false), ms);
+  $('#splashgo').addEventListener('click', () => { started = true; clearTimeout(t); report(true); sp.close(); legalIfNeeded(); });
+  sp.addEventListener('cancel', (e) => e.preventDefault());
+  sp.addEventListener('close', () => { if (!started) sp.showModal(); });   // browsers let a repeated Escape through
+  ['dragover', 'drop'].forEach((n) => sp.addEventListener(n, (e) => e.preventDefault()));   // a dropped file must not replace the page
+  sp.removeAttribute('open'); sp.showModal(); sp.focus();                  // open in the HTML for the first paint; only a modal keeps focus inside
   addEventListener('pagehide', () => report(true));
 })();
 
@@ -707,7 +710,7 @@ gpuBox.addEventListener('change', () => { state.gpu = gpuBox.checked; try { loca
 function rsrcReset() { srcFor = null; }
 syncGpu();
 
-function fileName() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `Instant_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; }
+function fileName() { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `KieselInstant_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`; }
 function resetAll() {                                    // defaults for a new photo (GPU choice and consent are kept)
   cancelAnimationFrame(tw);
   Object.assign(state, { fmt: 'mini', preset: 'Classic', p: { ...PRESETS.Classic }, zoom: 1, px: .5, py: .5, rot: 0, angle: 0, grid: false, caption: '', date: false, dateVal: '', frame: true, fx: { leak: 0, burn: 0, dust: 0 } });
