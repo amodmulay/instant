@@ -2,6 +2,6 @@
 // Use a same-origin path (e.g. '/api/e') so the app's security policy needs no changes.
 window.APP_CONFIG = {
   analyticsUrl: '/api/e',
-  operator: '',   // shown in Privacy & Terms if set, e.g. 'Acme Ltd'
-  contact: '',    // shown in Privacy & Terms if set, e.g. 'hello@example.com'
+  operator: 'LST Amod Mulay, Pippinger Str. 105, 81247 München, Germany',   // shown in Privacy & Terms if set, e.g. 'Acme Ltd'
+  contact: 'admin@amodmulay.com',    // shown in Privacy & Terms if set, e.g. 'hello@example.com'
 };
